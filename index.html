@@ -5,7 +5,7 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#14141a;color:#eee;font-family:system-ui,sans-serif}
 svg{position:fixed;inset:0;width:100%;height:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-.e{fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:stroke .45s}#alle{left:8px}#stift{left:60px}.b[aria-pressed=true]{background:#f2f2f5;color:#17171d}#plus{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));top:auto;width:52px;height:52px;background:#f2f2f5;color:#17171d;border:0}
+.e{fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;transition:stroke .45s}#alle{left:8px}#fokus{left:112px}#stift{left:60px}.b[aria-pressed=true]{background:#f2f2f5;color:#17171d}#plus{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));top:auto;width:52px;height:52px;background:#f2f2f5;color:#17171d;border:0}
 .stumm text{opacity:0}text{transition:fill .45s,opacity .3s}
 #blatt{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:min(82%,560px);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:#212129;border-radius:20px 20px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));font-size:15px;box-shadow:0 0 0 1px #ffffff1a}
 #blatt[hidden]{display:none}#blatt .kopf{display:flex;gap:10px;align-items:center;position:sticky;top:-14px;margin:-14px -16px 0;padding:14px 16px 10px;background:#212129;z-index:1}
@@ -33,6 +33,7 @@ line{stroke:#fff;stroke-linecap:round}
 <button class="b" id="neu" aria-label="Anordnung zurücksetzen" hidden><svg viewBox="0 0 24 24"><path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 4"/></svg></button>
 <button class="b" id="alle" aria-label="Alle Bubbles zeigen" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg></button>
 <button class="b" id="stift" aria-label="Bearbeiten" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button>
+<button class="b" id="fokus" aria-label="Fokus: andere Bubbles ausgrauen" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></button>
 <button class="b" id="plus" aria-label="Neue Bubble"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 <a id="auf" target="_blank" rel="noopener" hidden></a>
 <div id="blatt" role="dialog" aria-label="Bubble bearbeiten" hidden><div class="kopf"><svg id="probe" viewBox="-24 -24 48 48" aria-hidden="true"></svg><input id="fname" aria-label="Name" maxlength="40" autocomplete="off"><button id="fertig">Fertig</button></div>
@@ -48,10 +49,10 @@ const NOTION='https://app.notion.com/p/';
 const $=i=>document.getElementById(i),S=$('s'),info=$('info'),zur=$('zurueck'),voll=$('voll'),neu=$('neu'),auf=$('auf');
 const el=(t,a,p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
 // Eigene Anordnung: Anteil der halben Bildschirmgröße ab der Mitte, je Ansicht. Gespeichert auf dem Gerät.
-let lage={},alleAn=false,modus=false;const lies=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}},schreib=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
+let lage={},alleAn=false,modus=false,fokus=false;const lies=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}},schreib=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
 // Bubbles: Zweige ohne eigene Farbe erben die vom Thema
 let D=THEMEN.map(h=>({...h,kinder:h.kinder.map(k=>({...k,f:k.f==h.f?null:k.f}))})),geaendert=false;
-{const d=lies('bubble-daten');if(Array.isArray(d)){D=d;geaendert=true}lage=lies('bubble-lage')||{};alleAn=!!lies('bubble-alle');
+{const d=lies('bubble-daten');if(Array.isArray(d)){D=d;geaendert=true}lage=lies('bubble-lage')||{};alleAn=!!lies('bubble-alle');fokus=!!lies('bubble-fokus');
  try{if(location.hash.startsWith('#p=')){const p=JSON.parse(decodeURIComponent(location.hash.slice(3)));lage=p.l||{};if(p.d){D=p.d;geaendert=true;schreib('bubble-daten',D)}schreib('bubble-lage',lage)}}catch(_){}
  // alte Anordnung (nach Namen) auf Kennungen umstellen
  const id=n=>n=='Start'?'start':(D.flatMap(h=>[h,...h.kinder]).find(x=>x.name==n)||{}).id;for(const k in lage)if(k.includes('>')){const[o,e,n]=k.split('>'),i=id(n),v=o?id(o):'';if(i&&v!=null)lage[v+'|'+i]=lage[k];delete lage[k]}}
@@ -68,16 +69,21 @@ function node(name,f,r,eltern,sym,id){
  n.g=el('g',{class:'n',role:'button','aria-label':name},N);
  n.fl=el('circle',{fill:'transparent'},n.g);n.k=el('circle',{class:'k',fill:f},n.g);
  n.e=el('g',{class:'e','aria-hidden':'true'},n.g);for(const[t,a]of SYMBOLE[sym]||[])el(t,a,n.e);n.t=el('text',{},n.g);n.t.textContent=name;
- n.g.addEventListener('pointerdown',e=>{n.gezogen=false;if(n.grau)return;clearTimeout(halten);if(n!=start)halten=setTimeout(()=>{if(zug&&zug.n==n&&!zug.weit){zug=null;n.gezogen=true;sperre=Infinity;blatt(n)}},480);zug={n,id:e.pointerId,x:e.clientX,y:e.clientY,ox:n.x,oy:n.y,weit:false};try{n.g.setPointerCapture(e.pointerId)}catch(_){}});
+ n.g.addEventListener('pointerdown',e=>{n.gezogen=false;if(n.hinten)return;clearTimeout(halten);if(n!=start)halten=setTimeout(()=>{if(zug&&zug.n==n&&!zug.weit){zug=null;n.gezogen=true;sperre=Infinity;blatt(n)}},480);zug={n,id:e.pointerId,x:e.clientX,y:e.clientY,ox:n.x,oy:n.y,weit:false};try{n.g.setPointerCapture(e.pointerId)}catch(_){}});
  n.g.addEventListener('pointermove',e=>{if(!zug||zug.n!=n||zug.id!=e.pointerId)return;const dx=e.clientX-zug.x,dy=e.clientY-zug.y;if(Math.hypot(dx,dy)>8)zug.weit=true;if(zug.weit){zug.px=zug.ox+dx;zug.py=zug.oy+dy;los()}});
  const ende=()=>{clearTimeout(halten);if(zug&&zug.n==n){const g=zug;zug=null;n.gezogen=g.weit;if(g.weit){lage[schl(n)]=[(g.px-W/2)/(W/2),(g.py-H/2)/(H/2)];merke();plan()}}};n.g.addEventListener('pointerup',ende);n.g.addEventListener('pointercancel',ende);
- n.g.addEventListener('click',e=>{e.stopPropagation();if(n.gezogen){n.gezogen=false;return}klick(n)});
+ n.g.addEventListener('click',e=>{e.stopPropagation();if(geschwenkt){geschwenkt=false;return}if(n.gezogen){n.gezogen=false;return}klick(n)});
  n.g.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();klick(n)}});
  if(eltern)links.push({a:eltern,b:n,e:el('line',{},L)});nodes.push(n);return n}
 let start,hubs=[],sperre=0;
 // Das Loslassen nach dem Gedrückthalten darf nichts im Blatt antippen
 for(const k of['pointerup','pointercancel','touchend'])addEventListener(k,()=>{if(sperre==Infinity)sperre=performance.now()+350},true);
 addEventListener('click',e=>{if(performance.now()<sperre){e.stopPropagation();e.preventDefault()}},true);
+let kx=0,ky=0,heim=false,schwenk=null,geschwenkt=false;
+S.addEventListener('pointerdown',e=>{geschwenkt=false;if(offen&&!zug)schwenk={id:e.pointerId,x:e.clientX,y:e.clientY,kx,ky,weit:false}});
+S.addEventListener('pointermove',e=>{const s=schwenk;if(!s||s.id!=e.pointerId)return;const dx=e.clientX-s.x,dy=e.clientY-s.y;if(!s.weit&&Math.hypot(dx,dy)>8){s.weit=true;try{S.setPointerCapture(s.id)}catch(_){}}
+ if(s.weit){heim=false;const X=nodes.filter(n=>n.to>0).map(n=>n.tx),Y=nodes.filter(n=>n.to>0).map(n=>n.ty),k=(v,A,g)=>Math.max(g/2-Math.max(...A),Math.min(g/2-Math.min(...A),v));kx=k(s.kx+dx,X,W);ky=k(s.ky+dy,Y,H);if(ruhig.matches)male(0);los()}});
+for(const k of['pointerup','pointercancel'])S.addEventListener(k,()=>{if(schwenk){geschwenkt=schwenk.weit;schwenk=null}});
 S.addEventListener('contextmenu',e=>e.preventDefault());
 function aufbau(){const alt=new Map(nodes.map(n=>[n.id,n])),o=offen&&offen.id;nodes.length=links.length=0;N.replaceChildren();L.replaceChildren();zug=null;
  start=node('Start','#e9e9f2',30,null,'Gehirn','start');
@@ -85,19 +91,19 @@ function aufbau(){const alt=new Map(nodes.map(n=>[n.id,n])),o=offen&&offen.id;no
  for(const n of nodes){const a=alt.get(n.id);if(a)for(const k of['x','y','s','o','vx','vy','vs','ph','sp'])n[k]=a[k];else if(alt.size&&n.eltern){n.x=n.eltern.x;n.y=n.eltern.y;n.s=.2}}
  offen=hubs.find(h=>h.id==o)||null;if(offen)[...offen.kinder,offen].forEach(c=>N.append(c.g))}
 function klick(n){
- if(modus&&n!=start&&!n.grau){blatt(n);return}
+ if(modus&&n!=start&&!n.hinten){blatt(n);return}
  n.vs+=ruhig.matches?0:5;
  if(n==start)geh(null);else if(n.kinder)geh(offen==n?null:n);else if(offen!=n.eltern)geh(n.eltern);
  else if(/^n\d/.test(n.id))info.textContent='Gedrückt halten zum Bearbeiten';
  else{auf.removeAttribute('role');auf.href=NOTION+n.id;auf.textContent=n.name+' in Notion öffnen';auf.hidden=false;los()}}
-function geh(h){const alt=offen;offen=h;zug=null;const t=performance.now();
+function geh(h){const alt=offen;offen=h;heim=true;zug=null;const t=performance.now();
  if(h)h.kinder.forEach((c,i)=>{if(c.o<.1){c.x=h.x;c.y=h.y;c.s=.2;c.vx=c.vy=0}c.ab=t+90+i*55});
  if(alt)alt.kinder.forEach(c=>c.ab=0);
  if(h)[...h.kinder,h].forEach(c=>N.append(c.g)); // aktive Bubbles nach vorn
  plan()}
 // Beim Ziehen einer Bubble nicht die Seite scrollen
 S.addEventListener('touchmove',e=>{if(zug)e.preventDefault()},{passive:false});
-S.addEventListener('click',()=>{if(!B.hidden)zu();else if(offen)geh(null)});zur.onclick=()=>geh(null);
+S.addEventListener('click',()=>{if(geschwenkt){geschwenkt=false;return}if(!B.hidden)zu();else if(offen)geh(null)});zur.onclick=()=>geh(null);
 neu.onclick=()=>{if(!neu.sicher){neu.sicher=true;info.textContent='Nochmal tippen: Anordnung zurücksetzen';return}const v=sicht()+'|';for(const k in lage)if(k.startsWith(v))delete lage[k];merke();plan()};
 // Ziel setzen; sichtbare Bubbles samt Beschriftung im Bild halten
 const ziel=(n,x,y,s,o)=>{if(o){const b=n.stumm?n.R*s+4:Math.max(n.R*s,n.name.length*n.fs*s*.29)+9,h=n.R*s+8;x=Math.max(b,Math.min(W-b,x));y=Math.max(h,Math.min(H-h-n.fs*s-24,y))}n.tx=x;n.ty=y;n.ts=s;n.to=o};
@@ -105,7 +111,7 @@ function plan(){
  W=innerWidth||360;H=innerHeight||540;u=Math.max(.72,Math.min(1.5,Math.min(W/350,H/520)));
  const cx=W/2,cy=H/2-8*u,fs=Math.max(13,15*u);
  for(const n of nodes){const r=n.r*u;n.R=r;n.fs=n.wichtig?Math.max(12,fs-1.5):fs;n.k.setAttribute('r',r);n.e.setAttribute('transform',`scale(${r*1.04/24}) translate(-12 -12)`);n.fl.setAttribute('r',Math.max(24,r+4));n.t.setAttribute('y',r+fs+1);n.t.setAttribute('font-size',n.fs)}
- zur.hidden=!offen;$('alle').hidden=!!offen;$('alle').setAttribute('aria-pressed',alleAn);$('stift').setAttribute('aria-pressed',modus);auf.hidden=true;info.textContent=modus?'Bubble antippen zum Ändern':offen?'':'Tippen öffnet, gedrückt halten bearbeitet';
+ zur.hidden=!offen;$('alle').hidden=!!offen;$('fokus').hidden=!offen;$('fokus').setAttribute('aria-pressed',fokus);S.style.touchAction=offen?'none':'pan-y';$('alle').setAttribute('aria-pressed',alleAn);$('stift').setAttribute('aria-pressed',modus);auf.hidden=true;info.textContent=modus?'Bubble antippen zum Ändern':offen?'':'Tippen öffnet, gedrückt halten bearbeitet';
  const rx=Math.min(W/2-38*u,W*.42,520),ry=Math.min(H/2-50*u,360),m=hubs.length;
  const ring=(i,f=1,d=0)=>{const a=-Math.PI/2+i*2*Math.PI/m+d;return[cx+rx*f*Math.cos(a),cy+ry*f*Math.sin(a)]};
  const eigen=(k,x,y)=>lage[k]?[W/2+lage[k][0]*W/2,H/2+lage[k][1]*H/2]:[x,y];
@@ -113,7 +119,7 @@ function plan(){
  const da=[];[start.ux,start.uy]=eigen('|start',cx,cy);da.push(start);
  hubs.forEach((b,i)=>{const[x,y]=ring(i);[b.ux,b.uy]=eigen('|'+b.id,x,y);da.push(b);
   b.kinder.forEach(c=>{c.ux=b.ux;c.uy=b.uy;c.da=c.wichtig&&H>=400;if(c.da){const[p,q]=ring(i,.48,.34);[c.ux,c.uy]=eigen('|'+c.id,p+b.ux-x,q+b.uy-y);da.push(c)}})});
- nodes.forEach(n=>n.grau=n.stumm=false);
+ nodes.forEach(n=>n.grau=n.stumm=n.hinten=false);
  if(!offen&&alleAn){ // Alle Bubbles: Zweige klein um ihr Thema, Platz unten für den Namen
   const g=Math.min(1,18/(2*m)*.98),e=41*u*Math.max(g,.7);ziel(start,...eigen('alle|start',cx,cy),.8,1);
   hubs.forEach((b,i)=>{const w=-Math.PI/2+i*2*Math.PI/m,x=cx+Math.min(W/2-e-14*u,420)*Math.cos(w),y=cy+6*u+Math.min(H/2-e-20*u,330)*Math.sin(w);ziel(b,...eigen('alle|'+b.id,x,y),.74*Math.max(g,.75),1);
@@ -124,30 +130,33 @@ function plan(){
   ziel(offen,...eigen(schl(offen),cx,cy),1.6,1);
   k.forEach((c,i)=>{const a=-Math.PI/2+(l%2?0:Math.PI/l)+i*2*Math.PI/l;const v=l>7&&i%2?.62:1;ziel(c,...eigen(schl(c),cx+qx*v*Math.cos(a),cy+qy*v*Math.sin(a)),l>9?.9:1.12,1)});
   const vorn=[offen,...k],hinten=da.filter(n=>!vorn.includes(n));
-  hinten.forEach(n=>{n.grau=true;n.tx=cx+(n.ux-hx)*Z;n.ty=cy+(n.uy-hy)*Z;n.ts=.95;n.to=1});
+  hinten.forEach(n=>{n.hinten=true;n.grau=fokus;n.tx=cx+(n.ux-hx)*Z;n.ty=cy+(n.uy-hy)*Z;n.ts=.95;n.to=1});
   // Graue weichen den aktiven und einander aus
-  for(let q=0;q<60;q++)hinten.forEach(n=>[...vorn,...hinten].forEach(v=>{if(v==n)return;const ax=(v==offen?100:v.grau?84:106)*u,ay=(v==offen?88:64)*u;let dx=(n.tx-v.tx)/ax,dy=(n.ty-v.ty)/ay,d=Math.hypot(dx,dy);if(d>=1)return;if(d<.01){dx=.6;dy=.8;d=1}const s=(1-Math.min(d,.99))*(v.grau?.25:.6);n.tx+=dx/d*s*ax;n.ty+=dy/d*s*ay}));
-  hubs.forEach(b=>{if(b!=offen)b.kinder.forEach(c=>{if(!c.da)ziel(c,b.tx,b.ty,.2,0)})})}
+  for(let q=0;q<60;q++)hinten.forEach(n=>[...vorn,...hinten].forEach(v=>{if(v==n)return;const ax=(v==offen?100:v.hinten?84:106)*u,ay=(v==offen?88:64)*u;let dx=(n.tx-v.tx)/ax,dy=(n.ty-v.ty)/ay,d=Math.hypot(dx,dy);if(d>=1)return;if(d<.01){dx=.6;dy=.8;d=1}const s=(1-Math.min(d,.99))*(v.hinten?.25:.6);n.tx+=dx/d*s*ax;n.ty+=dy/d*s*ay}));
+  hubs.forEach(b=>{if(b==offen)return;const l=b.kinder.length;b.kinder.forEach((c,j)=>{if(c.da)return;
+   const v=Math.PI*(l<3?1.15+.7*(l<2?.5:j):.87+1.26*j/(l-1)),x=b.tx+50*u*Math.cos(v),y=b.ty+50*u*Math.sin(v);
+   if(alleAn&&!fokus&&vorn.every(n=>Math.hypot(n.tx-x,n.ty-y)>n.R*n.ts+26*u)){c.stumm=c.hinten=true;c.tx=x;c.ty=y;c.ts=.52;c.to=1}else ziel(c,b.tx,b.ty,.2,0)})})}
  for(const n of nodes){n.g.classList.toggle('grau',n.grau);n.g.classList.toggle('stumm',n.stumm);n.k.style.fill=n.grau?grau(n.f):n.f;n.e.style.stroke=n.grau?'#a0a0ac':dunkel(n.f)}
  const vor=sicht()+'|';neu.hidden=!Object.keys(lage).some(k=>k.startsWith(vor));neu.sicher=false;
  voll.href=basis+'?voll'+(geaendert||Object.keys(lage).length?'#p='+encodeURIComponent(JSON.stringify({l:lage,d:geaendert?D:undefined})):'');
  for(const n of nodes){const an=n.to>0;n.g.style.pointerEvents=an?'':'none';n.g.setAttribute('tabindex',an?0:-1);n.g.setAttribute('aria-hidden',!an)}
  // Läuft kein Animations-Takt, sofort an den richtigen Platz springen
  if(ruhig.matches||performance.now()-letzte>400||!takt)springe();los()}
-function springe(){for(const n of nodes){n.x=n.tx;n.y=n.ty;n.s=n.ts;n.o=n.to;n.vx=n.vy=n.vs=0}male(0)}
-function male(t){const wackeln=ruhig.matches?0:1;
+function springe(){if(heim){kx=ky=0;heim=false}for(const n of nodes){n.x=n.tx;n.y=n.ty;n.s=n.ts;n.o=n.to;n.vx=n.vy=n.vs=0}male(0)}
+function male(t){for(const g of[L,N])g.setAttribute('transform',`translate(${kx.toFixed(1)} ${ky.toFixed(1)})`);const wackeln=ruhig.matches?0:1;
  for(const n of nodes){const a=(n==start?2.5:5)*u*wackeln;n.X=n.x+(zug&&zug.n==n?0:Math.sin(t*n.sp+n.ph)*a);n.Y=n.y+(zug&&zug.n==n?0:Math.cos(t*n.sp*.83+n.ph*1.7)*a);
   const p=n.wichtig?1+.06*wackeln*Math.sin(t*2.4+n.ph):1;
   n.g.setAttribute('transform',`translate(${n.X.toFixed(2)} ${n.Y.toFixed(2)}) scale(${Math.max(.01,n.s*p).toFixed(3)})`);n.g.setAttribute('opacity',n.o.toFixed(3));n.g.style.display=n.o<.01?'none':''}
  for(const{a,b,e}of links){const o=Math.min(a.o,b.o);if(o<.01){e.style.display='none';continue}e.style.display='';e.setAttribute('x1',a.X);e.setAttribute('y1',a.Y);e.setAttribute('x2',b.X);e.setAttribute('y2',b.Y);
-  const heiss=zug&&(zug.n==a||zug.n==b);e.setAttribute('stroke-width',(heiss?2.4:1.4)*u);e.setAttribute('opacity',(o*(heiss?.8:!offen?.13:a.grau||b.grau?.1:.45)).toFixed(3))}}
+  const heiss=zug&&(zug.n==a||zug.n==b);e.setAttribute('stroke-width',(heiss?2.4:1.4)*u);e.setAttribute('opacity',(o*(heiss?.8:!offen?.13:a.hinten||b.hinten?(a.grau||b.grau?.1:.2):.45)).toFixed(3))}}
 function bild(ms){lauf=0;const dt=Math.min(.034,(ms-letzte)/1000||.016);letzte=ms;takt++;
  let dx=0,dy=0;if(zug&&zug.weit){dx=zug.px-zug.n.tx;dy=zug.py-zug.n.ty}
  for(const n of nodes){
   if(zug&&zug.weit&&zug.n==n){n.x=zug.px;n.y=zug.py;n.vx=n.vy=0}
-  else if(ms>=n.ab){let tx=n.tx,ty=n.ty;if(dx||dy){const nah=n.grau?0:n.eltern==zug.n&&!offen&&!lage[schl(n)]?1:zug.n.eltern==n||n.eltern==zug.n?.3:.06;tx+=dx*nah;ty+=dy*nah}
+  else if(ms>=n.ab){let tx=n.tx,ty=n.ty;if(dx||dy){const nah=n.hinten?0:n.eltern==zug.n&&!offen&&!lage[schl(n)]?1:zug.n.eltern==n||n.eltern==zug.n?.3:.06;tx+=dx*nah;ty+=dy*nah}
    n.vx+=((tx-n.x)*95-n.vx*12)*dt;n.vy+=((ty-n.y)*95-n.vy*12)*dt;n.x+=n.vx*dt;n.y+=n.vy*dt}
   if(ms>=n.ab){n.vs+=((n.ts-n.s)*170-n.vs*13)*dt;n.s+=n.vs*dt;n.o+=(n.to-n.o)*Math.min(1,dt*9);if(Math.abs(n.to-n.o)<.004)n.o=n.to}}
+ if(heim){kx+=(0-kx)*Math.min(1,dt*8);ky+=(0-ky)*Math.min(1,dt*8);if(Math.abs(kx)+Math.abs(ky)<.5){kx=ky=0;heim=false}}
  male(ms/1000);los()}
 function los(){if(!lauf&&sichtbar&&!document.hidden&&!ruhig.matches)lauf=requestAnimationFrame(bild)}
 document.addEventListener('visibilitychange',los);
@@ -180,7 +189,7 @@ $('weg').onclick=()=>{const g=finde(bid);rueck=JSON.stringify(D);const w=g.d.nam
 auf.addEventListener('click',e=>{if(!auf.hasAttribute('href')&&rueck){e.preventDefault();D=JSON.parse(rueck);rueck=null;neuBauen()}});
 $('plus').onclick=()=>{const id='n'+Date.now(),h=offen&&D.find(x=>x.id==offen.id);if(h)h.kinder.push({id,name:'Neue Bubble',symbol:'Stern',f:null,wichtig:false});else{const frei=Object.values(FARBEN).find(f=>!D.some(x=>x.f==f))||'#9a9aa8';D.push({id,name:'Neues Thema',symbol:'Stern',f:frei,kinder:[]})}
  neuBauen();blatt(nodes.find(n=>n.id==id));$('fname').focus();$('fname').select()};
-$('stift').onclick=()=>{modus=!modus;plan()};$('alle').onclick=()=>{alleAn=!alleAn;schreib('bubble-alle',alleAn);plan()};
+$('stift').onclick=()=>{modus=!modus;plan()};$('fokus').onclick=()=>{fokus=!fokus;schreib('bubble-fokus',fokus);plan()};$('alle').onclick=()=>{alleAn=!alleAn;schreib('bubble-alle',alleAn);plan()};
 aufbau();
 addEventListener('resize',plan);plan();if(!ruhig.matches)for(const n of nodes){n.x=W/2;n.y=H/2;n.s=.3}
 setTimeout(()=>{if(!takt)springe()},350);
