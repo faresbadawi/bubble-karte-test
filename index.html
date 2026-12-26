@@ -142,7 +142,8 @@ const liste=(d,a)=>a=='notiz'?[...d.i.dok.filter(seitenId),...d.i.notiz]:a=='dok
 const anzahl=(d,a)=>a=='todo'?d.i.todo.filter(x=>!x.ok).length:liste(d,a).length,summe=(d,a)=>anzahl(d,a)+(d.kinder||[]).reduce((s,k)=>s+anzahl(k,a),0);
 // „Mehrere“ und „Alle“ teilen sich eine feste Landkarte; „Einzeln“ und „Fokus“ ordnen um das offene Thema an
 const welt=()=>art=='mehrere'||art=='alle',istOffen=h=>welt()?art=='alle'||offene.has(h.id):offen==h;
-const sicht=()=>welt()?'alle':offen?offen.id:'',schl=n=>sicht()+'|'+n.id;
+// Eigener Platz: Themen als Anteil vom Bildschirm, Zweige als Abstand vom Thema (k = klein neben dem geschlossenen Thema, o = Thema, während etwas offen ist)
+let leer=true;const schl=n=>(n.klein?'k|':n.kinder&&!leer?'o|':'n|')+n.id;
 // Farbe Richtung Grau mischen
 const grau=f=>'#'+[1,3,5].map((i,j)=>Math.round(parseInt(f.slice(i,i+2),16)*.2+[66,66,76][j]*.8).toString(16).padStart(2,'0')).join('');
 // Symbol: gleiche Farbe, sehr dunkel (Ton in Ton)
@@ -150,21 +151,24 @@ const dunkel=f=>'#'+[1,3,5].map((i,j)=>Math.round(parseInt(f.slice(i,i+2),16)*.2
 const voll=$('voll'),basis=location.href.split('#')[0].split('?')[0];
 const L=el('g',{},S),N=el('g',{},S),ruhig=matchMedia('(prefers-reduced-motion: reduce)');
 let W=0,H=0,u=1,offen=null,zug=null,halten=0,takt=0,letzte=0,lauf=0,sichtbar=true;const nodes=[],links=[];
+// Lange Namen auf zwei möglichst gleich lange Zeilen verteilen
+function zeilen(t){if(t.length<12)return[t];let b=null;for(let i=t.indexOf(' ');i>0;i=t.indexOf(' ',i+1)){const m=Math.max(i,t.length-i-1);if(!b||m<b[0])b=[m,i]}return b?[t.slice(0,b[1]),t.slice(b[1]+1)]:[t]}
+const mess=document.createElement('canvas').getContext('2d'),breite=(n,fs)=>{mess.font='500 '+fs+'px '+getComputedStyle(S).fontFamily;return Math.max(...n.zl.map(t=>mess.measureText(t).width))};
 function node(name,f,r,eltern,sym,id){
  const n={name,r,f,eltern,sym,id,x:0,y:0,s:1,o:0,vx:0,vy:0,vs:0,tx:0,ty:0,ts:1,to:0,ab:0,ph:Math.random()*6.3,sp:.6+Math.random()*.5};
  n.g=el('g',{class:'n',role:'button','aria-label':name},N);
  n.fl=el('circle',{fill:'transparent'},n.g);n.k=el('circle',{class:'k',fill:f},n.g);
- n.e=el('g',{class:'e','aria-hidden':'true'},n.g);for(const[t,a]of SYMBOLE[sym]||[])el(t,a,n.e);n.t=el('text',{},n.g);n.t.textContent=name;n.z=el('g',{class:'zahl','aria-hidden':'true'},n.g);
+ n.e=el('g',{class:'e','aria-hidden':'true'},n.g);for(const[t,a]of SYMBOLE[sym]||[])el(t,a,n.e);n.t=el('text',{},n.g);n.zl=zeilen(name);n.zl.forEach((t,i)=>{el('tspan',{x:0,...(i?{dy:'1.12em'}:{})},n.t).textContent=t});n.z=el('g',{class:'zahl','aria-hidden':'true'},n.g);
  const knopfchen=(plus,name,tun)=>{const b=el('g',{class:'pm',role:'button','aria-label':name},n.g);el('circle',{r:19,fill:'transparent'},b);el('circle',{r:11,fill:plus?'#f2f2f5':'#ff5252',stroke:'#14141a','stroke-width':2},b);el('path',{d:plus?'M-5 0H5M0-5V5':'M-5 0H5',stroke:plus?'#17171d':'#fff','stroke-width':2.2,'stroke-linecap':'round'},b);
   b.addEventListener('pointerdown',e=>{e.stopPropagation();geschwenkt=false});b.addEventListener('click',e=>{e.stopPropagation();if(e.detail&&Math.hypot(e.clientX-n.X,e.clientY-n.Y)<n.R*n.s*gross()*.72){klick(n);return}tun()});b.style.display='none';return b};
  if(eltern)n.minus=knopfchen(false,name+' löschen',()=>loeschen(n.id));
  n.plus=knopfchen(true,eltern==null?'Neues Thema':eltern==start?'Neuer Zweig bei '+name:'Etwas in '+name+' einfügen',()=>eltern==null?neueBubble(null):eltern==start?neueBubble(n.id):tafel(n));
  n.g.addEventListener('pointerdown',e=>{n.gezogen=false;if(finger.size)return;clearTimeout(halten);
   if(n!=start&&!n.hinten)halten=setTimeout(()=>{zug=schwenk=null;n.gezogen=true;sperre=Infinity;blatt(n)},480);
-  // Bubbles verschieben: in der Übersicht direkt, sonst mit dem Stift. Alles andere bewegt die Karte.
-  if((modus||daheim())&&!n.hinten)zug={n,id:e.pointerId,x:e.clientX,y:e.clientY,ox:n.x,oy:n.y,weit:false};try{n.g.setPointerCapture(e.pointerId)}catch(_){}});
+  // Bubble ziehen verschiebt sie, der leere Platz daneben bewegt die Karte
+  if(n!=start&&!tid)zug={n,id:e.pointerId,x:e.clientX,y:e.clientY,ox:n.x,oy:n.y,weit:false};try{n.g.setPointerCapture(e.pointerId)}catch(_){}});
  n.g.addEventListener('pointermove',e=>{if(!zug||zug.n!=n||zug.id!=e.pointerId)return;const dx=e.clientX-zug.x,dy=e.clientY-zug.y;if(Math.hypot(dx,dy)>8){zug.weit=true;clearTimeout(halten)}if(zug.weit){zug.px=zug.ox+dx/kz;zug.py=zug.oy+dy/kz;los()}});
- const ende=()=>{clearTimeout(halten);if(zug&&zug.n==n){const g=zug;zug=null;n.gezogen=g.weit;if(g.weit){lage[schl(n)]=[(g.px-W/2)/(W/2),(g.py-H/2)/(H/2)];merke();plan()}}};n.g.addEventListener('pointerup',ende);n.g.addEventListener('pointercancel',ende);
+ const ende=()=>{clearTimeout(halten);if(zug&&zug.n==n){const g=zug;zug=null;n.gezogen=g.weit;if(g.weit){lage[schl(n)]=n.kinder&&!leer?[(g.px-start.tx)/u,(g.py-start.ty)/u]:n.kinder?[(g.px-W/2)/(W/2),(g.py-H/2)/(H/2)]:[(g.px-n.eltern.tx)/u,(g.py-n.eltern.ty)/u];merke();plan()}}};n.g.addEventListener('pointerup',ende);n.g.addEventListener('pointercancel',ende);
  n.g.addEventListener('click',e=>{e.stopPropagation();if(geschwenkt){geschwenkt=false;return}if(n.gezogen){n.gezogen=false;return}klick(n)});
  n.g.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();klick(n)}});
  if(eltern)links.push({a:eltern,b:n,e:el('line',{},L)});nodes.push(n);return n}
@@ -176,31 +180,32 @@ for(const k of['pointerup','pointercancel','touchend'])addEventListener(k,()=>{i
 addEventListener('click',e=>{if(performance.now()<sperre){e.stopPropagation();e.preventDefault()}},true);
 // Kamera: Bild = Mitte + Verschiebung + Zoom * (Ort - Mitte)
 let kx=0,ky=0,kz=1,K={x:0,y:0,z:1},faehrt=false,schwenk=null,zwei=null,geschwenkt=false;const finger=new Map(),ganz=location.search=='?voll';
-const daheim=()=>!offen&&!offene.size&&K.z==1&&!K.x&&!K.y;
-const gross=()=>Math.min(3,Math.pow(kz,.75));
+let HK={x:0,y:0,z:1},zL=.5; // Kamera für die ganze Karte; ab zL sind die Namen der Zweige lesbar
+const amHeim=()=>Math.abs(K.x-HK.x)+Math.abs(K.y-HK.y)<1&&Math.abs(K.z-HK.z)<.003,daheim=()=>!offen&&!offene.size&&amHeim();
+const gross=()=>kz>=1?Math.min(3,Math.pow(kz,.75)):kz>=zL?kz:Math.max(kz,Math.min(zL,Math.pow(kz,.6)));
 function fahre(x,y,z){K={x,y,z};faehrt=true;knoepfe();if(ruhig.matches||!takt||performance.now()-letzte>400){kx=x;ky=y;kz=z;faehrt=false;male(0)}los()}
+const kzMin=()=>Math.min(.35,HK.z*.8);
 function hand(x,y,z){ // von Hand bewegt: die äußerste Bubble darf bis in die Mitte
- z=Math.max(.35,Math.min(6,z));const da=nodes.filter(n=>n.to>0),k=(v,A,m)=>{const a=A.map(p=>(p-m)*z);return Math.max(-Math.max(...a),Math.min(-Math.min(...a),v))};
+ z=Math.max(kzMin(),Math.min(6,z));const da=nodes.filter(n=>n.to>0),k=(v,A,m)=>{const a=A.map(p=>(p-m)*z);return Math.max(-Math.max(...a),Math.min(-Math.min(...a),v))};
  kx=k(x,da.map(n=>n.tx),W/2);ky=k(y,da.map(n=>n.ty),H/2);kz=z;K={x:kx,y:ky,z};faehrt=false;knoepfe();if(ruhig.matches)male(0);los()}
-const heimwaerts=()=>fahre(0,0,1);
-// So nah heran, dass die Namen der Zweige Platz haben
-const nahe=h=>{const l=h.kinder.length,e=h.arm||41*u,n=l<4?88*u:50*u/Math.sin(.63*Math.PI/(l-1));return Math.max(1.2,Math.min(n,W/2-54*u,H*.36)/e)};
-function zeige(hs){if(!hs.length)return heimwaerts();const a=hs.flatMap(h=>[h,...h.kinder]),X=a.map(n=>n.tx),Y=a.map(n=>n.ty),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
- const z=Math.max(1,Math.min(...hs.map(nahe),(W-96*u)/Math.max(1,x1-x0),(H-150*u)/Math.max(1,y1-y0)));
- fahre((W/2-(x0+x1)/2)*z,(H/2-(y0+y1)/2)*z+6*u,z)}
+const heimwaerts=()=>fahre(HK.x,HK.y,HK.z);
+// Ausschnitt so wählen, dass das Rechteck unter die Knöpfe passt
+const passend=(b,m)=>{const z=Math.min((W-20)/(b[2]-b[0]),(H-74)/(b[3]-b[1]),m);return{x:(W/2-(b[0]+b[2])/2)*z,y:(H/2-(b[1]+b[3])/2)*z+25,z}};
+const huelle=l=>l.reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
+function zeige(hs){if(!hs.length)return heimwaerts();const k=passend(huelle(hs.map(h=>h.rahmen)),1.6);fahre(k.x,k.y,k.z)}
 const zweiMass=()=>{const[a,b]=[...finger.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(20,Math.hypot(a.x-b.x,a.y-b.y))}};
 const greif=(id,p,weit)=>{schwenk={id,x:p.x,y:p.y,kx,ky,weit}};
 S.addEventListener('pointerdown',e=>{if(e.button)return;const p={x:e.clientX,y:e.clientY};if(!finger.size)geschwenkt=false;finger.set(e.pointerId,p);
  if(finger.size==2){clearTimeout(halten);if(zug){zug=null;plan()}schwenk=null;const m=zweiMass();zwei={...m,z:kz,wx:(m.x-W/2-kx)/kz,wy:(m.y-H/2-ky)/kz};geschwenkt=true}
  else if(finger.size==1&&!zug)greif(e.pointerId,p,false)});
 S.addEventListener('pointermove',e=>{const p=finger.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
- if(zwei&&finger.size==2){const m=zweiMass(),z=Math.max(.35,Math.min(6,zwei.z*m.d/zwei.d));hand(m.x-W/2-zwei.wx*z,m.y-H/2-zwei.wy*z,z);return}
+ if(zwei&&finger.size==2){const m=zweiMass(),z=Math.max(kzMin(),Math.min(6,zwei.z*m.d/zwei.d));hand(m.x-W/2-zwei.wx*z,m.y-H/2-zwei.wy*z,z);return}
  const s=schwenk;if(!s||s.id!=e.pointerId)return;const dx=p.x-s.x,dy=p.y-s.y;if(!s.weit&&Math.hypot(dx,dy)>8){s.weit=geschwenkt=true;clearTimeout(halten);try{S.setPointerCapture(s.id)}catch(_){}}
  if(s.weit)hand(s.kx+dx,s.ky+dy,kz)});
 const los1=e=>{if(!finger.delete(e.pointerId))return;clearTimeout(halten);zwei=schwenk=null;if(finger.size==1){const[id,p]=[...finger][0];greif(id,p,true)}};
 for(const k of['pointerup','pointercancel'])addEventListener(k,los1);
 // Mausrad und Touchpad am PC. In der Übersicht scrollt das Rad weiter die Notion-Seite.
-S.addEventListener('wheel',e=>{if(!ganz&&!e.ctrlKey&&daheim())return;e.preventDefault();const z=Math.max(.35,Math.min(6,kz*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)))),q=z/kz;hand((e.clientX-W/2)*(1-q)+kx*q,(e.clientY-H/2)*(1-q)+ky*q,z)},{passive:false});
+S.addEventListener('wheel',e=>{if(!ganz&&!e.ctrlKey&&daheim())return;e.preventDefault();const z=Math.max(kzMin(),Math.min(6,kz*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0016)))),q=z/kz;hand((e.clientX-W/2)*(1-q)+kx*q,(e.clientY-H/2)*(1-q)+ky*q,z)},{passive:false});
 S.addEventListener('contextmenu',e=>e.preventDefault());
 function aufbau(){const alt=new Map(nodes.map(n=>[n.id,n])),o=offen&&offen.id;nodes.length=links.length=0;N.replaceChildren();L.replaceChildren();zug=null;
  start=node('Start','#e9e9f2',30,null,'Gehirn','start');
@@ -218,49 +223,64 @@ function geh(h,um){zug=null;
   if(!h){plan();heimwaerts();return}
   if(um&&offene.has(h.id)){offene.delete(h.id);h.kinder.forEach(c=>c.ab=0);if(offen==h)offen=hubs.find(x=>x.id==[...offene].pop())||null;plan();if(!offene.size)heimwaerts();return}
   offene.add(h.id);offen=h;auf1(h);plan();zeige(hubs.filter(x=>offene.has(x.id)));return}
- if(art=='alle'){offen=um&&offen==h&&K.z>1?null:h;if(offen)auf1(offen);plan();zeige(offen?[offen]:[]);return}
- const alt=offen;offen=um&&offen==h?null:h;if(alt&&alt!=offen)alt.kinder.forEach(c=>c.ab=0);if(offen)auf1(offen);plan();heimwaerts()}
-function zurueck(){if(tid){tafelZu();return}if(art=='mehrere'&&K.z==1&&!K.x&&!K.y){offene.clear();offen=null}else if(welt())offen=art=='mehrere'?offen:null;geh(null)}
+ if(art=='alle'){offen=um&&offen==h&&K.z>HK.z*1.1?null:h;if(offen)auf1(offen);plan();zeige(offen?[offen]:[]);return}
+ const alt=offen;offen=um&&offen==h?null:h;if(alt&&alt!=offen)alt.kinder.forEach(c=>c.ab=0);if(offen)auf1(offen);plan();offen?zeige([offen]):heimwaerts()}
+function zurueck(){if(tid){tafelZu();return}if(art=='mehrere'&&(amHeim()||offene.size<2)){offene.clear();offen=null}else if(welt())offen=art=='mehrere'?offen:null;geh(null)}
 function setzeArt(a){if(tid)tafelZu();const alt=offen;art=a;schreib('bubble-art',a);if(a=='mehrere'){offene.clear();if(alt)offene.add(alt.id)}else offene.clear();if(a=='alle')offen=null;
- if(offen)auf1(offen);plan();if(a=='mehrere'&&offen)zeige([offen]);else heimwaerts()}
+ if(offen)auf1(offen);plan();if(offen)zeige([offen]);else heimwaerts()}
 // Beim Ziehen einer Bubble nicht die Seite scrollen
 S.addEventListener('touchmove',e=>{if(zug||zwei||e.touches.length>1||schwenk&&(schwenk.weit||!daheim()))e.preventDefault()},{passive:false});
 S.addEventListener('click',()=>{if(geschwenkt){geschwenkt=false;return}if(!M.hidden)menue(false);else if(!B.hidden)zu();else if(tid)tafelZu();else if(offen&&!welt())geh(null)});zur.onclick=zurueck;
-neu.onclick=()=>frage('Anordnung zurücksetzen?','Alle Bubbles gehen in dieser Ansicht an ihren alten Platz. Inhalte bleiben erhalten.','Zurücksetzen',()=>{const v=sicht()+'|';for(const k in lage)if(k.startsWith(v))delete lage[k];merke();plan()});
-// Ziel setzen; sichtbare Bubbles samt Beschriftung im Bild halten
-const ziel=(n,x,y,s,o)=>{if(o){const b=n.stumm?n.R*s+4:Math.max(n.R*s,n.name.length*n.fs*s*.29)+9,h=n.R*s+8;x=Math.max(b,Math.min(W-b,x));y=Math.max(h,Math.min(H-h-n.fs*s-24,y))}n.tx=x;n.ty=y;n.ts=s;n.to=o};
+neu.onclick=()=>frage('Anordnung zurücksetzen?','Alle Bubbles ordnen sich wieder von selbst an. Inhalte bleiben erhalten.','Zurücksetzen',()=>{lage={};merke();plan();heimwaerts()});
+const ziel=(n,x,y,s,o)=>{n.tx=x;n.ty=y;n.ts=s;n.to=o};
 // Kleine Zeile unter dem Namen: Symbol und Anzahl
-function zahlen(n){n.z.replaceChildren();if(!n.d)return;const g=n.fs*(n.kinder?.52:.8),l=ARTI.map(([a])=>[a,n.kinder?summe(n.d,a):anzahl(n.d,a)]).filter(x=>x[1]),br=l.map(x=>g*(1.45+.62*String(x[1]).length)),ab=g*.6;let x=-(br.reduce((a,b)=>a+b,0)+ab*(l.length-1))/2;const y=n.R+n.fs+1+g*1.45;
+function zahlen(n){n.z.replaceChildren();if(!n.d)return;const g=n.fs*(n.kinder?.52:.8),l=ARTI.map(([a])=>[a,n.kinder?summe(n.d,a):anzahl(n.d,a)]).filter(x=>x[1]),br=l.map(x=>g*(1.45+.62*String(x[1]).length)),ab=g*.6;let x=-(br.reduce((a,b)=>a+b,0)+ab*(l.length-1))/2;const y=n.R+n.fs*(1+1.12*(n.zl.length-1))+1+g*1.45;
  l.forEach(([a,z],i)=>{el('path',{d:IC[a],transform:`translate(${x} ${y-g*.98}) scale(${g*1.15/24})`},n.z);const t=el('text',{x:x+g*1.35,y,'font-size':g},n.z);t.textContent=z;x+=br[i]+ab})}
-function plan(){
- W=innerWidth||360;H=innerHeight||540;u=Math.max(.72,Math.min(1.5,Math.min(W/350,H/520)));
- const cx=W/2,cy=H/2-8*u,fs=Math.max(13,15*u);
- for(const n of nodes){const r=n.r*u;n.R=r;n.fs=n.wichtig?Math.max(12,fs-1.5):fs;n.k.setAttribute('r',r);n.e.setAttribute('transform',`scale(${r*1.04/24}) translate(-12 -12)`);n.fl.setAttribute('r',Math.max(24,r+4));n.t.setAttribute('y',r+fs+1);n.t.setAttribute('font-size',n.fs);zahlen(n)}
- knoepfe();$('art').firstChild.textContent=ARTEN[art][0];$('stift').setAttribute('aria-pressed',modus);auf.hidden=true;info.textContent=modus?'Antippen ändert, ziehen verschiebt':offen||offene.size?'':'Tippen öffnet, gedrückt halten bearbeitet';
- const rx=Math.min(W/2-38*u,W*.42,520),ry=Math.min(H/2-50*u,360),m=hubs.length;
- const ring=(i,f=1,d=0)=>{const a=-Math.PI/2+i*2*Math.PI/m+d;return[cx+rx*f*Math.cos(a),cy+ry*f*Math.sin(a)]};
- const eigen=(k,x,y)=>lage[k]?[W/2+lage[k][0]*W/2,H/2+lage[k][1]*H/2]:[x,y];
- // 1. Übersicht berechnen, mit eigener Anordnung
- const da=[];[start.ux,start.uy]=eigen('|start',cx,cy);da.push(start);
- hubs.forEach((b,i)=>{const[x,y]=ring(i);[b.ux,b.uy]=eigen('|'+b.id,x,y);da.push(b);
-  b.kinder.forEach(c=>{c.ux=b.ux;c.uy=b.uy;c.da=c.wichtig&&H>=400;if(c.da){const[p,q]=ring(i,.48,.34);[c.ux,c.uy]=eigen('|'+c.id,p+b.ux-x,q+b.uy-y);da.push(c)}})});
- nodes.forEach(n=>n.grau=n.stumm=n.hinten=false);
- if(welt()){ // Feste Landkarte: Zweige klein um ihr Thema, Platz unten für den Namen
-  const g=Math.min(1,18/(2*m)*.98),e=41*u*Math.max(g,.7);ziel(start,...eigen('alle|start',cx,cy),.8,1);
-  hubs.forEach((b,i)=>{const w=-Math.PI/2+i*2*Math.PI/m,x=cx+Math.min(W/2-e-14*u,420)*Math.cos(w),y=cy+6*u+Math.min(H/2-e-20*u,330)*Math.sin(w),gr=art=='alle'||offene.size?.74*Math.max(g,.75):1;b.arm=e;ziel(b,...eigen('alle|'+b.id,x,y),gr,1);
-   const l=b.kinder.length;b.kinder.forEach((c,j)=>{if(!istOffen(b)&&!c.wichtig){ziel(c,b.tx,b.ty,.2,0);return}c.stumm=true;const v=Math.PI*(l<3?1.15+.7*(l<2?.5:j):.87+1.26*j/(l-1));ziel(c,...eigen('alle|'+c.id,b.tx+e*Math.cos(v),b.ty+e*Math.sin(v)),Math.min(.49,3.3/l),1)})})}
- else if(!offen){da.forEach(n=>ziel(n,n.ux,n.uy,1,1));hubs.forEach(b=>b.kinder.forEach(c=>{if(!c.da)ziel(c,b.tx,b.ty,.2,0)}))}
- else{ // 2. Auf das Thema zoomen: es kommt in die Mitte, alles andere rückt mit und wird grau
-  const k=offen.kinder,l=k.length,qx=Math.min(W/2-54*u,330),qy=Math.min(H/2-62*u,280),Z=1.55,hx=offen.ux,hy=offen.uy;
-  ziel(offen,...eigen(schl(offen),cx,cy),1.6,1);
-  k.forEach((c,i)=>{const a=-Math.PI/2+(l%2?0:Math.PI/l)+i*2*Math.PI/l;const v=l>7&&i%2?.62:1;ziel(c,...eigen(schl(c),cx+qx*v*Math.cos(a),cy+qy*v*Math.sin(a)),l>9?.9:1.12,1)});
-  const vorn=[offen,...k],hinten=da.filter(n=>!vorn.includes(n));
-  hinten.forEach(n=>{n.hinten=true;n.grau=art=='fokus';n.tx=cx+(n.ux-hx)*Z;n.ty=cy+(n.uy-hy)*Z;n.ts=.95;n.to=1});
-  // Graue weichen den aktiven und einander aus
-  for(let q=0;q<60;q++)hinten.forEach(n=>[...vorn,...hinten].forEach(v=>{if(v==n)return;const ax=(v==offen?100:v.hinten?84:106)*u,ay=(v==offen?88:64)*u;let dx=(n.tx-v.tx)/ax,dy=(n.ty-v.ty)/ay,d=Math.hypot(dx,dy);if(d>=1)return;if(d<.01){dx=.6;dy=.8;d=1}const s=(1-Math.min(d,.99))*(v.hinten?.25:.6);n.tx+=dx/d*s*ax;n.ty+=dy/d*s*ay}));
-  hubs.forEach(b=>{if(b!=offen)b.kinder.forEach(c=>{if(!c.da)ziel(c,b.tx,b.ty,.2,0)})})}
+// Kasten um Bubble und Namen: links/rechts, oben, unten
+const kasten=(n,s,zahl)=>({b:Math.max(n.R,n.bn/2)*s+7*u,o:n.R*s+7*u,w:(n.R+n.fs*(.35+1.12*n.zl.length)+(zahl?n.fs*(n.kinder?.52:.8)*1.6:0))*s+7*u});
+const klKasten=(n,s)=>({b:n.R*s+4*u,o:n.R*s+4*u,w:n.R*s+4*u});
+// Schiebt Kästen auseinander, bis sich nichts mehr überdeckt. fest: bleibt liegen, starr: bewegt sich nie
+function ordne(l,rand,runden=260){for(let q=0;q<runden;q++){let ruhe=true;
+  for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=l[i],b=l[j];if(a.starr&&b.starr||(a.fest||a.starr)&&(b.fest||b.starr)&&!a.weicht&&!b.weicht)continue;
+   const dx=b.x-a.x,dy=(b.y+(b.w-b.o)/2)-(a.y+(a.w-a.o)/2),ox=a.b+b.b-Math.abs(dx),oy=(a.o+a.w+b.o+b.w)/2-Math.abs(dy);if(ox<=.5||oy<=.5)continue;ruhe=false;
+   const ga=a.starr?0:a.fest&&!b.starr&&!b.fest?0:1,gb=b.starr?0:b.fest&&!a.starr&&!a.fest?0:1,g=(ga+gb)||1;
+   if(ox<oy){const d=(ox+.6)*(dx<0?-1:1);a.x-=d*ga/g;b.x+=d*gb/g}else{const d=(oy+.6)*(dy<0?-1:1);a.y-=d*ga/g;b.y+=d*gb/g}}
+  if(rand)for(const a of l)if(!a.starr){a.x=Math.max(a.b,Math.min(W-a.b,a.x));a.y=Math.max(a.o,Math.min(H-a.w,a.y))}
+  if(ruhe)return true}return false}
+// Offenes Thema: Zweige im Oval darum, jeder mit Platz für seinen Namen
+function traube(h){const k=h.kinder,l=k.length,sh=1.25,sk=.95,hk={...kasten(h,sh,true),x:0,y:0,starr:true};hk.w+=8*u;if(art=='alle')hk.w+=h.fs*2.2;const e=k.map(c=>{const v=lage['n|'+c.id];return{c,...kasten(c,sk,true),fest:!!v,v}});
+ const q=Math.sqrt(Math.max(.62,Math.min(1.9,W/H))),um=e.reduce((s,a)=>s+a.b+(a.o+a.w)/2,0),r=Math.max(h.R*sh+62*u,um/(2*Math.PI)*(l>9?.72:1.02));
+ let f=1;for(let n=0;n<40;n++,f*=1.06){e.forEach((a,i)=>{if(a.v){a.x=a.v[0]*u;a.y=a.v[1]*u;return}const w=-Math.PI/2+(l%2?0:Math.PI/l)+i*2*Math.PI/l,g=f*(l>9&&i%2?.66:1);a.x=r*q*g*Math.cos(w);a.y=r/q*g*Math.sin(w)});if(ordne([hk,...e]))break}
+ h.traube=e;const b=huelle([hk,...e].map(a=>[a.x-a.b,a.y-a.o,a.x+a.b,a.y+a.w]));h.kante=b;return b}
+function plan(){const wh=amHeim();
+ W=innerWidth||360;H=innerHeight||540;u=Math.max(.72,Math.min(2.1,Math.min(W/340,H/440)));
+ const cx=W/2,cy=H/2-4*u,fs=Math.max(13,15*u);zL=Math.min(.95,9/(fs*.95));
+ for(const n of nodes){const r=n.r*u;n.R=r;n.fs=n.wichtig?Math.max(12,fs-1.5):fs;n.bn=breite(n,n.fs);n.k.setAttribute('r',r);n.e.setAttribute('transform',`scale(${r*1.04/24}) translate(-12 -12)`);n.fl.setAttribute('r',Math.max(24,r+4));n.t.setAttribute('y',r+fs+1);n.t.setAttribute('font-size',n.fs);zahlen(n);n.grau=n.stumm=n.hinten=false;n.klein=false}
+ const rx=Math.min(W/2-38*u,W*.42,760),ry=Math.min(H/2-52*u,470),m=hubs.length;leer=!hubs.some(istOffen);
+ // 1. Grundplatz der Themen: eigener Platz oder im Kreis
+ const T=hubs.map((h,i)=>{const o=!leer&&lage['o|'+h.id];if(o)return{h,fest:true,weicht:true,x:cx+o[0]*u,y:cy+o[1]*u};const v=lage['n|'+h.id],w=-Math.PI/2+i*2*Math.PI/m;return{h,fest:!!v,weicht:true,x:v?W/2+v[0]*W/2:cx+rx*Math.cos(w),y:v?H/2+v[1]*H/2:cy+ry*Math.sin(w)}});
+ for(const t of T){t.gx=t.x;t.gy=t.y;const h=t.h,k=[];h.kl=[];
+  if(istOffen(h)){const b=traube(h),p=14*u;t.vx=(b[0]+b[2])/2;t.vy=0;t.b=(b[2]-b[0])/2+p;t.o=-b[1]+p;t.w=b[3]+p;t.x+=t.vx}
+  else{Object.assign(t,kasten(h,leer?1:1.3),{vx:0,vy:0});h.kante=[-t.b,-t.o,t.b,t.w];
+   // Wichtige Zweige klein oben am geschlossenen Thema
+   const g=h.kinder.filter(c=>c.wichtig),s=.6;g.forEach((c,i)=>{c.klein=true;const v=lage['k|'+c.id],w=-Math.PI/2+(i-(g.length-1)/2)*.95,d=h.R+c.R*s+10*u;h.kl.push({c,s,x:v?v[0]*u:d*Math.cos(w),y:v?v[1]*u:d*Math.sin(w)})});
+   if(g.some(c=>!lage['k|'+c.id]))t.o=Math.max(t.o,h.R+2*17*u*s+14*u)}}
+ // 2. Auseinanderschieben
+ const mitte={...kasten(start,1),x:cx,y:cy,starr:true};
+ if(leer){const fest=(x0,y0,x1,y1)=>({x:(x0+x1)/2,y:(y0+y1)/2,b:(x1-x0)/2,o:(y1-y0)/2,w:(y1-y0)/2,starr:true});ordne([mitte,fest(0,0,232,56),fest(W-56,0,W,56),fest(W-76,H-76,W,H),...T],true)}
+ else for(let n=0,f=1;n<40;n++,f*=1.05){if(n)for(const t of T)if(!t.fest){t.x=cx+(t.gx-cx)*f+t.vx;t.y=cy+(t.gy-cy)*f}else{t.x=t.gx+t.vx;t.y=t.gy}if(ordne([mitte,...T]))break}
+ // 3. Ziele setzen
+ ziel(start,cx,cy,1,1);
+ for(const t of T){const h=t.h,x=t.x-t.vx,y=t.y,o=istOffen(h);h.rahmen=[x+h.kante[0],y+h.kante[1],x+h.kante[2],y+h.kante[3]];ziel(h,x,y,o?1.25:1,1);
+  h.kinder.forEach(c=>ziel(c,x,y,.2,0));
+  if(o)for(const a of h.traube)ziel(a.c,x+a.x,y+a.y,.95,1);else for(const a of h.kl){a.c.stumm=true;ziel(a.c,x+a.x,y+a.y,a.s,1)}
+  if(art=='fokus'&&offen&&offen!=h){h.grau=true;h.kinder.forEach(c=>c.grau=true)}}
+ if(art=='fokus'&&offen)start.grau=true;
+ HK=leer?{x:0,y:0,z:1}:passend(huelle([[cx-mitte.b,cy-mitte.o,cx+mitte.b,cy+mitte.w],...hubs.map(h=>h.rahmen)]),1);
+ if(wh&&!amHeim()){K={...HK};faehrt=true}
+ knoepfe();$('art').firstChild.textContent=ARTEN[art][0];$('stift').setAttribute('aria-pressed',modus);auf.hidden=true;info.textContent=modus?'Antippen ändert, ziehen verschiebt':daheim()?'Tippen öffnet, ziehen verschiebt':'';
  for(const n of nodes){n.g.classList.toggle('grau',n.grau);n.g.classList.toggle('stumm',n.stumm);n.k.style.fill=n.grau?grau(n.f):n.f;n.e.style.stroke=n.grau?'#a0a0ac':dunkel(n.f)}
- const vor=sicht()+'|';neu.hidden=!modus||!Object.keys(lage).some(k=>k.startsWith(vor));
+ neu.hidden=!modus||!Object.keys(lage).some(k=>/^[nko]\|/.test(k));
  vollLink();
  for(const n of nodes){const an=n.to>0;n.g.style.pointerEvents=an?'':'none';n.g.setAttribute('tabindex',an?0:-1);n.g.setAttribute('aria-hidden',!an)}
  // Läuft kein Animations-Takt, sofort an den richtigen Platz springen
@@ -268,10 +288,10 @@ function plan(){
 function springe(){if(faehrt){kx=K.x;ky=K.y;kz=K.z;faehrt=false}for(const n of nodes){n.x=n.tx;n.y=n.ty;n.s=n.ts;n.o=n.to;n.vx=n.vy=n.vs=0}male(0)}
 function male(t){const wackeln=ruhig.matches?0:1,G=gross();
  // Namen der Zweige nur, wo sie Platz haben
- for(const h of hubs){const l=h.kinder.length,ab=l>1?2*(h.arm||41*u)*Math.sin(.63*Math.PI/(l-1))*kz:1e3;for(const c of h.kinder){const s=welt()?!(kz>=1.35&&c.fs*c.ts*G>=9.5&&(ab>=c.name.length*c.fs*c.ts*G*.5||kz>=nahe(h)*.97)):kz<.6;if(s!=c.stumm){c.stumm=s;c.g.classList.toggle('stumm',s)}}}
- for(const n of nodes){const a=(n==start?2.5:5)*u*wackeln;n.X=W/2+kx+(n.x-W/2)*kz+(zug&&zug.n==n?0:Math.sin(t*n.sp+n.ph)*a);n.Y=H/2+ky+(n.y-H/2)*kz+(zug&&zug.n==n?0:Math.cos(t*n.sp*.83+n.ph*1.7)*a);
+ for(const h of hubs)for(const c of h.kinder){const s=c.klein||kz<zL*.995;if(s!=c.stumm){c.stumm=s;c.g.classList.toggle('stumm',s)}}
+ for(const n of nodes){const a=(n==start?2.5:n.klein?1.5:4)*u*wackeln*Math.min(1,kz);n.X=W/2+kx+(n.x-W/2)*kz+(zug&&zug.n==n?0:Math.sin(t*n.sp+n.ph)*a);n.Y=H/2+ky+(n.y-H/2)*kz+(zug&&zug.n==n?0:Math.cos(t*n.sp*.83+n.ph*1.7)*a);
   const p=n.wichtig?1+.06*wackeln*Math.sin(t*2.4+n.ph):1;
-  const Q=Math.max(.01,n.s*p*G),dreh=modus&&wackeln&&!n.hinten?Math.sin(t*17+n.ph*3)*2.4:0;
+  const Q=Math.max(.01,n.s*p*(n.kinder||n==start?G:Math.min(G,Math.max(kz*1.25,kz>=1?G:0)))),dreh=modus&&wackeln&&!n.hinten?Math.sin(t*17+n.ph*3)*2.4:0;
   n.g.setAttribute('transform',`translate(${n.X.toFixed(2)} ${n.Y.toFixed(2)}) rotate(${dreh.toFixed(2)}) scale(${Q.toFixed(3)})`);
   n.z.style.display=!tid&&n!=start&&!n.stumm&&!n.hinten&&(n.kinder||istOffen(n.eltern))&&(n.kinder?Q>1.1:n.fs*Q>=11)?'':'none';
   const pm=modus&&!n.grau&&n.o>.5&&n.R*Q>=16;for(const[b,v]of[[n.minus,-1],[n.plus,1]])if(b){b.style.display=pm?'':'none';if(pm){b.setAttribute('transform',`translate(${v*n.R*.95} ${-n.R*.95}) scale(${1/Q})`);b.firstChild.setAttribute('r',Math.max(12,Math.min(20,n.R*Q*1.34-14)))}}n.g.setAttribute('opacity',(n.o*(tid&&n.id!=tid?.1:1)).toFixed(3));n.g.style.display=n.o<.01?'none':''}
@@ -281,7 +301,7 @@ function bild(ms){lauf=0;const dt=Math.min(.034,(ms-letzte)/1000||.016);letzte=m
  let dx=0,dy=0;if(zug&&zug.weit){dx=zug.px-zug.n.tx;dy=zug.py-zug.n.ty}
  for(const n of nodes){
   if(zug&&zug.weit&&zug.n==n){n.x=zug.px;n.y=zug.py;n.vx=n.vy=0}
-  else if(ms>=n.ab){let tx=n.tx,ty=n.ty;if(dx||dy){const nah=n.hinten?0:n.eltern==zug.n&&!offen&&!lage[schl(n)]?1:zug.n.eltern==n||n.eltern==zug.n?.3:.06;tx+=dx*nah;ty+=dy*nah}
+  else if(ms>=n.ab){let tx=n.tx,ty=n.ty;if(dx||dy){const nah=n.eltern==zug.n&&zug.n!=start?1:zug.n.eltern==n?.12:.03;tx+=dx*nah;ty+=dy*nah}
    n.vx+=((tx-n.x)*95-n.vx*12)*dt;n.vy+=((ty-n.y)*95-n.vy*12)*dt;n.x+=n.vx*dt;n.y+=n.vy*dt}
   if(ms>=n.ab){n.vs+=((n.ts-n.s)*170-n.vs*13)*dt;n.s+=n.vs*dt;n.o+=(n.to-n.o)*Math.min(1,dt*9);if(Math.abs(n.to-n.o)<.004)n.o=n.to}}
  if(faehrt){const q=Math.min(1,dt*7);kx+=(K.x-kx)*q;ky+=(K.y-ky)*q;kz+=(K.z-kz)*q;if(Math.abs(K.x-kx)+Math.abs(K.y-ky)<.4&&Math.abs(K.z-kz)<.002){kx=K.x;ky=K.y;kz=K.z;faehrt=false}}
@@ -550,6 +570,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)bald(200)}
 masse();aufbau();
 let breit=0;addEventListener('resize',()=>{
  // Die Bildschirmtastatur ändert nur die Höhe: Karte dabei ruhig lassen
- if(innerWidth==breit&&/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName))return;breit=innerWidth;masse();plan();if(!B.hidden){platz();return}if(tid){tafelPlatz();return}if(welt()&&offen&&K.z>1)zeige(art=='alle'?[offen]:hubs.filter(h=>offene.has(h.id)));else if(!daheim())heimwaerts()});plan();if(!ruhig.matches)for(const n of nodes){n.x=W/2;n.y=H/2;n.s=.3}
+ if(innerWidth==breit&&/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName))return;breit=innerWidth;masse();plan();if(!B.hidden){platz();return}if(tid){tafelPlatz();return}if(offen)zeige(art=='mehrere'?hubs.filter(h=>offene.has(h.id)):[offen]);else heimwaerts()});plan();if(!ruhig.matches)for(const n of nodes){n.x=W/2;n.y=H/2;n.s=.3}
 setTimeout(()=>{if(!takt)springe()},350);
 </script></body></html>
