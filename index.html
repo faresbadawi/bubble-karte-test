@@ -336,9 +336,6 @@ const tagText=v=>[v.getFullYear(),v.getMonth()+1,v.getDate()].map(n=>String(n).p
 const wann=d=>{const[y,m,t]=d.slice(0,10).split('-').map(Number),h=inTagen(0),k=d.slice(0,10),z=d.length>10?', '+d.slice(11,16):'';return(k==h?'Heute':k==inTagen(1)?'Morgen':new Date(y,m-1,t).toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short',...(k.slice(0,4)!=h.slice(0,4)&&Math.abs(new Date(y,m-1,t)-new Date())>15e9?{year:'numeric'}:{})}))+z};
 const lageT=x=>!x.d||x.ok?'':x.d.slice(0,10)<inTagen(0)?'spaet':x.d.slice(0,10)==inTagen(0)?'heute':'';
 const reihe=l=>l.map((x,i)=>[x,i]).sort(([a,i],[b,j])=>(a.d||'9')<(b.d||'9')?-1:(a.d||'9')>(b.d||'9')?1:i-j).map(e=>e[0]);
-// Öffnet Google Kalender mit fertig ausgefülltem Termin; gespeichert wird erst dort
-function kalLink(x,d){const p=x.d.slice(0,10).split('-').map(Number),f=(v,z)=>tagText(v).replace(/-/g,'')+(z?'T'+String(v.getHours()).padStart(2,'0')+String(v.getMinutes()).padStart(2,'0')+'00':''),z=x.d.length>10,a=new Date(p[0],p[1]-1,p[2],z?+x.d.slice(11,13):0,z?+x.d.slice(14,16):0),b=new Date(a);z?b.setHours(b.getHours()+1):b.setDate(b.getDate()+1);
- return'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:x.t.split('\n')[0],dates:f(a,z)+'/'+f(b,z),details:'Aus Mein Gehirn: '+d.name,...(z?{ctz:'Europe/Berlin'}:{})})}
 const Z0=$('termin');let zTun=null;function termin(d,tun){const[t,u]=Z0.querySelectorAll('input');t.value=d?d.slice(0,10):'';u.value=d&&d.length>10?d.slice(11,16):'';zTun=tun;Z0.showModal()}
 for(const b of Z0.querySelectorAll('[data-t]'))b.onclick=()=>{Z0.querySelector('input').value=inTagen(+b.dataset.t)};
 Z0.querySelector('.ohne').onclick=()=>{Z0.close();zTun(null)};Z0.querySelector('form').onsubmit=e=>{e.preventDefault();const[t,u]=Z0.querySelectorAll('input');Z0.close();zTun(t.value||u.value?(t.value||inTagen(0))+(u.value?'T'+u.value.slice(0,5):''):null)};
@@ -374,8 +371,7 @@ function grossZeigen(){const g=finde(tid);if(!g){grossZu();return}const d=g.d,a=
   N1.onsubmit=e=>{e.preventDefault();const v=f.value.trim();if(!v){f.focus();return}d.i.todo.push({id:neuId(),t:v,ok:false,...(neuD?{d:neuD}:{})});neuD=null;f.value='';tafelNeu();G0.querySelector('.neuz input').focus()};
   const zeig=x=>{const z=mach(C,'div','zeil'+(x.ok?' ok':'')),b=mach(z,'button','hk');b.setAttribute('role','checkbox');b.setAttribute('aria-checked',!!x.ok);b.setAttribute('aria-label',x.t+' erledigt');icon(mach(b,'i'),'ok');b.onclick=()=>{x.ok=!x.ok;tafelNeu()};
    const m=mach(z,'div','mi'),q=mach(m,'textarea');q.rows=1;q.value=x.t;q.setAttribute('aria-label','To-do');q.hoch=()=>{q.style.height='auto';q.style.height=q.scrollHeight+'px'};q.oninput=()=>{x.t=q.value;q.hoch();sichern()};q.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();q.blur()}};
-   if(!x.ok||x.d){const h=mach(m,'div','chips'),c=mach(h,'button',(x.d?'hat ':'')+lageT(x));c.type='button';icon(c,'kal');c.append(x.d?wann(x.d):'Datum');c.setAttribute('aria-label',x.d?'Datum ändern: '+wann(x.d):'Datum wählen');c.onclick=()=>termin(x.d,v=>{if(v)x.d=v;else delete x.d;tafelNeu()});
-    if(x.d&&!x.ok){const w=mach(h,'a');w.href=kalLink(x,d);w.target='_blank';w.rel='noopener noreferrer';icon(w,'raus');w.append('In Google Kalender')}}
+   if(!x.ok||x.d){const h=mach(m,'div','chips'),c=mach(h,'button',(x.d?'hat ':'')+lageT(x));c.type='button';icon(c,'kal');c.append(x.d?wann(x.d):'Datum');c.setAttribute('aria-label',x.d?'Datum ändern: '+wann(x.d):'Datum wählen');c.onclick=()=>termin(x.d,v=>{if(v)x.d=v;else delete x.d;tafelNeu()});}
    wegKnopf(z,x,'To-do',d,a)};
   const da=reihe(d.i.todo.filter(x=>!x.ok)),fertig=d.i.todo.filter(x=>x.ok);da.forEach(zeig);if(!da.length)mach(C,'p','nix',fertig.length?'Alles erledigt.':'Noch keine To-dos. Oben kannst du das erste eintragen.');if(fertig.length){mach(C,'div','unter','Erledigt');fertig.forEach(zeig)}
   G0.querySelectorAll('textarea').forEach(q=>q.hoch())}
