@@ -356,7 +356,7 @@ function grossZeigen(){const g=finde(tid);if(!g){grossZu();return}const d=g.d,a=
   const p=mach(N1,'button','los');p.setAttribute('aria-label','To-do hinzufügen');icon(p,'plus');
   N1.onsubmit=e=>{e.preventDefault();const v=f.value.trim();if(!v){f.focus();return}d.i.todo.push({id:neuId(),t:v,ok:false,...(neuD?{d:neuD}:{})});neuD=null;f.value='';tafelNeu();G0.querySelector('.neuz input').focus()};
   const zeig=x=>{const z=mach(C,'div','zeil'+(x.ok?' ok':'')),b=mach(z,'button','hk');b.setAttribute('role','checkbox');b.setAttribute('aria-checked',!!x.ok);b.setAttribute('aria-label',x.t+' erledigt');icon(mach(b,'i'),'ok');b.onclick=()=>{x.ok=!x.ok;tafelNeu()};
-   const m=mach(z,'div','mi'),q=mach(m,'textarea');q.rows=1;q.value=x.t;q.setAttribute('aria-label','To-do');q.hoch=()=>{q.style.height='auto';q.style.height=q.scrollHeight+'px'};q.oninput=()=>{q.value=q.value.replace(/\n/g,' ');x.t=q.value;q.hoch();sichern()};q.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();q.blur()}};
+   const m=mach(z,'div','mi'),q=mach(m,'textarea');q.rows=1;q.value=x.t;q.setAttribute('aria-label','To-do');q.hoch=()=>{q.style.height='auto';q.style.height=q.scrollHeight+'px'};q.oninput=()=>{x.t=q.value;q.hoch();sichern()};q.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();q.blur()}};
    if(!x.ok||x.d){const h=mach(m,'div','chips'),c=mach(h,'button',(x.d?'hat ':'')+lageT(x));c.type='button';icon(c,'kal');c.append(x.d?wann(x.d):'Datum');c.setAttribute('aria-label',x.d?'Datum ändern: '+wann(x.d):'Datum wählen');c.onclick=()=>termin(x.d,v=>{if(v)x.d=v;else delete x.d;tafelNeu()});
     if(x.d&&!x.ok){const w=mach(h,'a');w.href=kalLink(x,d);w.target='_blank';w.rel='noopener noreferrer';icon(w,'raus');w.append('In Google Kalender')}}
    wegKnopf(z,x,'To-do',d,a)};
