@@ -108,13 +108,15 @@ const $=i=>document.getElementById(i),S=$('s'),info=$('info'),zur=$('zurueck'),n
 const el=(t,a,p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
 // Eigene Anordnung: Anteil der halben Bildschirmgröße ab der Mitte, je Ansicht. Gespeichert auf dem Gerät.
 let code=null,pids={};let lage={},modus=false,art='mehrere';const offene=new Set();const lies=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}},schreib=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(_){return false}};
+// Daten der alten Karte ohne Terminfeld übernehmen: fehlende Termine sind dort unbekannt, nicht gelöscht
+if(!lies('bubble-daten2')&&lies('bubble-daten')){const st=lies('bubble-stand');if(st)for(const i in st)delete st[i].d;schreib('bubble-daten2',lies('bubble-daten'));if(st)schreib('bubble-stand2',st)}
 // Bubbles: Zweige ohne eigene Farbe erben die vom Thema
 const frischeKopie=()=>THEMEN.map(h=>({...h,kinder:h.kinder.map(k=>({...k,f:k.f==h.f?null:k.f}))}));let D=frischeKopie(),geaendert=false;
-{const d=lies('bubble-daten');if(Array.isArray(d)){D=d;geaendert=true}lage=lies('bubble-lage')||{};art=['einzeln','mehrere','alle','fokus'].find(a=>a==lies('bubble-art'))||'mehrere';
- try{if(location.hash.startsWith('#p=')){const p=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(!lies('bubble-code')&&!(lies('bubble-zeit')>(p.z||0))){lage=p.l||{};if(p.d){D=p.d;geaendert=true;schreib('bubble-daten',D)}schreib('bubble-lage',lage);schreib('bubble-zeit',p.z||0)}}}catch(_){}
+{const d=lies('bubble-daten2');if(Array.isArray(d)){D=d;geaendert=true}lage=lies('bubble-lage')||{};art=['einzeln','mehrere','alle','fokus'].find(a=>a==lies('bubble-art'))||'mehrere';
+ try{if(location.hash.startsWith('#p=')){const p=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(!lies('bubble-code')&&!(lies('bubble-zeit')>(p.z||0))){lage=p.l||{};if(p.d){D=p.d;geaendert=true;schreib('bubble-daten2',D)}schreib('bubble-lage',lage);schreib('bubble-zeit',p.z||0)}}}catch(_){}
  // alte Anordnung (nach Namen) auf Kennungen umstellen
  const id=n=>n=='Start'?'start':(D.flatMap(h=>[h,...h.kinder]).find(x=>x.name==n)||{}).id;for(const k in lage)if(k.includes('>')){const[o,e,n]=k.split('>'),i=id(n),v=o?id(o):'';if(i&&v!=null)lage[v+'|'+i]=lage[k];delete lage[k]}}
-const merke=()=>{schreib('bubble-lage',lage);bald();schreib('bubble-zeit',Date.now());vollLink()},sichern=()=>{geaendert=true;const g=schreib('bubble-daten',D);bald();schreib('bubble-zeit',Date.now());vollLink();if(!g)melde('Speichern klappt auf diesem Gerät nicht')};
+const merke=()=>{schreib('bubble-lage',lage);bald();schreib('bubble-zeit',Date.now());vollLink()},sichern=()=>{geaendert=true;const g=schreib('bubble-daten2',D);bald();schreib('bubble-zeit',Date.now());vollLink();if(!g)melde('Speichern klappt auf diesem Gerät nicht')};
 function vollLink(){voll.href=basis+'?voll'+(code?'#k='+code:geaendert||Object.keys(lage).length?'#p='+encodeURIComponent(JSON.stringify({l:lage,d:geaendert?D:undefined,z:lies('bubble-zeit')||0})):'')}
 // Inhalte: To-dos, Notizen, Bilder, Dokumente
 const IC={todo:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8.5 12.2l2.4 2.4 4.6-5',notiz:'M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 9h7M8.5 13h3',bild:'M4 5h16v14H4zM4 16l4.5-4.5 4 4 2.5-2.5 5 5M15 9.2v.1',dok:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5',plus:'M12 5v14M5 12h14',weg:'M6 6l12 12M18 6L6 18',ok:'M5 12.5l4.5 4.5L19 7.5',zur:'M15 5l-7 7 7 7',raus:'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5',kal:'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4',seite:'M6 3h8l5 5v13H6zM14 3v5h5M9 12h7M9 16h7',muell:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',link:'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3'};
@@ -496,12 +498,12 @@ async function abgleich(){if(!code)return;if(laeuft){nochmal=true;return}laeuft=
  laeuft=false;if(nochmal){nochmal=false;bald()}}
 // Änderungen von hier zu Notion
 async function senden(){const m=flach(D,lage),st=bereit,rang=r=>!r?3:r.k=='i'?2:r.zu?1:0,ops=[];
- for(const i of new Set([...Object.keys(m),...Object.keys(st)])){const l=m[i],s=st[i];if(kan(l)==kan(s))continue;const zu=l&&(l.k=='b'?l.zu:l.b);ops.push({id:i,k:(l||s).k,rec:l||null,pid:pids[i],zu,zuPid:zu&&pids[zu],zuName:l&&l.k=='b'&&l.zu?m[l.zu]?.name:undefined,zurueck:!!l&&!s&&!!pids[i],dNeu:!!l&&l.k=='i'&&(l.d||null)!=(s&&s.d||null)})}
+ for(const i of new Set([...Object.keys(m),...Object.keys(st)])){const l=m[i],s=st[i];if(kan(l)==kan(s))continue;const zu=l&&(l.k=='b'?l.zu:l.b);ops.push({id:i,k:(l||s).k,rec:l||null,pid:pids[i],zu,zuPid:zu&&pids[zu],zuName:l&&l.k=='b'&&l.zu?m[l.zu]?.name:undefined,zurueck:!!l&&!s&&!!pids[i],dSetzen:!!l&&l.k=='i'&&(l.d||null)!=(s&&s.d||null)})}
  // Heißt ein Thema neu, ändert sich bei seinen Zweigen auch der Name in der Spalte „Gehört zu“
  for(const o of[...ops])if(o.k=='b'&&o.rec&&!o.zu&&st[o.id]&&st[o.id].name!=o.rec.name)for(const i in m)if(m[i].zu==o.id&&!ops.some(q=>q.id==i))ops.push({id:i,k:'b',rec:m[i],pid:pids[i],zu:o.id,zuPid:pids[o.id],zuName:o.rec.name});
  ops.sort((a,b)=>rang(a.rec)-rang(b.rec));let fehler=0;
  for(let j=0;j<ops.length;j+=5){const teil=ops.slice(j,j+5);for(const o of teil)o.zuPid=o.zu&&pids[o.zu];const{erg}=await(await ruf('/ops',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ops:teil})})).json();
-  erg.forEach((e,n)=>{if(e.fehler){fehler++;return}const o=teil[n];frisch[o.id]=Date.now();if(e.pid)pids[o.id]=e.pid;if(o.rec)st[o.id]=o.rec;else delete st[o.id]});schreib('bubble-stand',st);schreib('bubble-pids',pids)}
+  erg.forEach((e,n)=>{if(e.fehler){fehler++;return}const o=teil[n];frisch[o.id]=Date.now();if(e.pid)pids[o.id]=e.pid;if(o.rec)st[o.id]=o.rec;else delete st[o.id]});schreib('bubble-stand2',st);schreib('bubble-pids',pids)}
  for(const i of lies('bubble-hoch')||[]){const r=m[i],b=r&&await lager('readonly',s=>s.get(i));if(b){if(!pids[i])continue;await ruf('/datei/'+pids[i]+'?name='+encodeURIComponent(b.type=='image/jpeg'?r.t.replace(/\.[^.]*$/,'')+'.jpg':r.t),{method:'POST',headers:{'Content-Type':b.type||'application/octet-stream'},body:b}).catch(e=>{if(!e.status)throw e;if((abgelehnt[i]=(abgelehnt[i]||0)+1)<3)throw e;melde('Notion nimmt „'+r.t+'“ nicht an, die Datei bleibt auf diesem Gerät')})}schreib('bubble-hoch',(lies('bubble-hoch')||[]).filter(q=>q!=i))}
  if(fehler)throw Error('Nicht alles gespeichert')}
 // Änderungen aus Notion hierher; was hier noch nicht gesendet ist, bleibt stehen
@@ -509,18 +511,18 @@ async function holen(){if(zug){bald(2000);return}const s=await(await ruf('/daten
  if(!bereit){ // erste Verbindung: unberührte Beispiele weg, eigene Änderungen gelten gegenüber dem Auslieferungsstand
   const U=frischeKopie(),bsp=new Set();for(const x of U.flatMap(h=>[h,...h.kinder])){const q=beispielFuer(x);for(const[a]of ARTI)for(const y of q[a])bsp.add(x.id+a+y.t+!!y.ok)}
   for(const x of D.flatMap(h=>[h,...h.kinder]))for(const[a]of ARTI)x.i[a]=x.i[a].filter(y=>!bsp.has(x.id+a+y.t+!!y.ok));bereit=flach(U,{});const m=flach(D,lage);for(const i in bereit)if(!m[i])delete bereit[i]}
- if(zuletzt()&&(tid||bid||!P0.hidden)){bald(8000);if(Object.keys(bereit).length){schreib('bubble-stand',bereit);return}}
+ if(zuletzt()&&(tid||bid||!P0.hidden)){bald(8000);if(Object.keys(bereit).length){schreib('bubble-stand2',bereit);return}}
  const m=flach(D,lage),neu={},st={},vorher1=JSON.stringify([D,lage]);
  for(const i of new Set([...Object.keys(m),...Object.keys(bereit),...Object.keys(s.recs)])){const l=m[i],b=bereit[i],r=s.recs[i],hier=kan(l)!=kan(b)&&kan(l)!=kan(r)||Date.now()-(frisch[i]||0)<15e3;
   if(hier){if(l)neu[i]=l;if(b)st[i]=b}else if(r){neu[i]={...r,datei:r.datei||!!(l&&l.datei)};st[i]=r}}
  const reihe=Object.keys(m),d=baue(neu,reihe),lg={};for(const k in lage)if(k.endsWith('|start'))lg[k]=lage[k];for(const i in neu)if(neu[i].k=='b')for(const v in neu[i].l)lg[v+'|'+i]=neu[i].l[v];
  // Nur merken, was in der Karte wirklich vorkommt, damit nie etwas aus Versehen gelöscht wird
- const da=flach(d,lg);bereit={};for(const i in st)if(da[i]||!neu[i])bereit[i]=st[i];schreib('bubble-stand',bereit);
- if(JSON.stringify([d,lg])!=vorher1&&!zug){D=d;lage=lg;geaendert=true;schreib('bubble-daten',D);schreib('bubble-lage',lage);if(bid&&!finde(bid))zu(true);aufbau();plan();if(bid)blattZeigen();if(tid)tafelZeigen(true);if(!X.hidden)matrixZeigen()}}
+ const da=flach(d,lg);bereit={};for(const i in st)if(da[i]||!neu[i])bereit[i]=st[i];schreib('bubble-stand2',bereit);
+ if(JSON.stringify([d,lg])!=vorher1&&!zug){D=d;lage=lg;geaendert=true;schreib('bubble-daten2',D);schreib('bubble-lage',lage);if(bid&&!finde(bid))zu(true);aufbau();plan();if(bid)blattZeigen();if(tid)tafelZeigen(true);if(!X.hidden)matrixZeigen()}}
 async function vomServer(x){if(!code||!pids[x.id])return null;return(await ruf('/datei/'+pids[x.id])).blob()}
 async function verbinde(c){try{await ruf('/daten',{code:c})}catch(e){melde(e.status==401?'Der Code stimmt nicht':'Der Server ist gerade nicht erreichbar');return}code=c;schreib('bubble-code',c);bereit=null;vollLink();melde('Mit Notion verbunden');abgleich()}
 {const b=document.createElement('button');b.type='button';b.id='vstand';b.append('',document.createElement('span'));b.prepend(document.createTextNode(''));M.append(b);b.onclick=()=>{menue(false);if(code)abgleich();else eingabe('Mit Notion verbinden','Gib den Code ein, den du beim Einrichten bekommen hast.','Code','password',verbinde)};
- pids=lies('bubble-pids')||{};bereit=lies('bubble-stand');code=lies('bubble-code');const link=()=>{const h=/^#k=([0-9a-f]{32})$/.exec(location.hash);if(location.hash.startsWith('#k='))history.replaceState(null,'',location.pathname+location.search);if(h&&h[1]!=code){verbinde(h[1]);return true}};addEventListener('hashchange',link);if(!link()&&code)setTimeout(abgleich,600)}
+ pids=lies('bubble-pids')||{};bereit=lies('bubble-stand2');code=lies('bubble-code');const link=()=>{const h=/^#k=([0-9a-f]{32})$/.exec(location.hash);if(location.hash.startsWith('#k='))history.replaceState(null,'',location.pathname+location.search);if(h&&h[1]!=code){verbinde(h[1]);return true}};addEventListener('hashchange',link);if(!link()&&code)setTimeout(abgleich,600)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)bald(200)});addEventListener('online',()=>bald(200));setInterval(()=>{if(!document.hidden)bald(0)},60000);
 masse();aufbau();
 let breit=0;addEventListener('resize',()=>{
