@@ -5,6 +5,7 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#14141a;color:#eee;font-family:system-ui,sans-serif}
 svg{position:fixed;inset:0;width:100%;height:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+text.e{stroke:none;transition:opacity .45s}.grau .e{opacity:.4}#stift{left:8px}#auf{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));min-height:44px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 18px;border-radius:22px;background:#f2f2f5;color:#17171d;font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap;max-width:calc(100% - 24px)}#auf[hidden]{display:none}
 text{fill:#f2f2f5;text-anchor:middle;pointer-events:none;font-weight:500;paint-order:stroke;stroke:#14141a;stroke-width:4px;stroke-linejoin:round}
 line{stroke:#fff;stroke-linecap:round}
 .n,.n circle{cursor:pointer;outline:none;touch-action:none}
@@ -18,20 +19,14 @@ line{stroke:#fff;stroke-linecap:round}
 <button class="b" id="zurueck" aria-label="Zurück" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
 <a class="b" id="voll" target="_blank" rel="noopener" aria-label="Vollbild"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></a>
 <button class="b" id="neu" aria-label="Anordnung zurücksetzen" hidden><svg viewBox="0 0 24 24"><path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 4"/></svg></button>
+<a class="b" id="stift" target="_blank" rel="noopener" href="https://app.notion.com/p/442c1d7a4e298170be60cdc57ae22f61" aria-label="Bubbles in Notion bearbeiten"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></a>
+<a id="auf" target="_blank" rel="noopener" hidden></a>
 <div id="info" aria-live="polite"></div>
 <script>
-// Erfundene Beispiele, keine echten Notizen. "!" am Anfang = wichtig (gold, immer sichtbar)
-const THEMEN=[
-['Arbeit','#4d8dff',['!Projekt Alpha','Projekt Beta','Besprechung','Nebenjob']],
-['Familie','#ff5fa2',['Geburtstage','Ausflug','Termine']],
-['Ideen','#b57bff',['App-Idee','Lampe bauen','Kleines Spiel','Roboter','Webseite']],
-['Hobbys','#ff5252',['Sport','Zeichnen','3D-Druck']],
-['Zuhause','#ff8c42',['Regal','Garten','Werkzeug']],
-['Geld','#e0a526',['Sparplan','Versicherung']],
-['Religion','#2ecc71',['Buch','Playlist','Lernen']],
-['Reisen','#1abcff',['!Sommerreise','Städtetrip','Packliste']],
-['Projekte','#2ee6d6',['Projekt Alpha 2','Heimserver','Wetteranzeige','Uhr','Fernbedienung','Dashboard']]];
-const $=i=>document.getElementById(i),S=$('s'),info=$('info'),zur=$('zurueck'),voll=$('voll'),neu=$('neu');
+// Erzeugt aus der Notion-Tabelle „Bubbles (Test)“. Erfundene Beispiele.
+const THEMEN=[{"name":"Arbeit","symbol":"💼","id":"442c1d7a4e29819db338eed226f339b1","f":"#4d8dff","kinder":[{"name":"Projekt Alpha","symbol":"🏗️","id":"442c1d7a4e2981979597e27fd9807414","wichtig":true,"f":"#4d8dff"},{"name":"Projekt Beta","symbol":"📐","id":"442c1d7a4e2981d4bd47f9e563133972","wichtig":false,"f":"#4d8dff"},{"name":"Besprechung","symbol":"💬","id":"442c1d7a4e2981d3a0f3e660fa700a7c","wichtig":false,"f":"#4d8dff"},{"name":"Nebenjob","symbol":"📦","id":"442c1d7a4e298139bc70f3e8c2d2e443","wichtig":false,"f":"#4d8dff"}]},{"name":"Familie","symbol":"👨‍👩‍👧","id":"442c1d7a4e2981118fe0fa04d5a51c92","f":"#ff5fa2","kinder":[{"name":"Geburtstage","symbol":"🎂","id":"442c1d7a4e2981b7b306e637e1a5e012","wichtig":false,"f":"#ff5fa2"},{"name":"Ausflug","symbol":"🧺","id":"442c1d7a4e29814e9eb4f80e96b038bc","wichtig":false,"f":"#ff5fa2"},{"name":"Termine","symbol":"📅","id":"442c1d7a4e2981d0a6a7d45eb4f0c0a5","wichtig":false,"f":"#ff5fa2"}]},{"name":"Ideen","symbol":"💡","id":"442c1d7a4e2981f193b1f911b7e70b33","f":"#b57bff","kinder":[{"name":"App-Idee","symbol":"📱","id":"442c1d7a4e298125b3fbe5a439fc0271","wichtig":false,"f":"#b57bff"},{"name":"Lampe bauen","symbol":"🔦","id":"442c1d7a4e29811c9cadf56e27fa21fb","wichtig":false,"f":"#b57bff"},{"name":"Kleines Spiel","symbol":"🎮","id":"442c1d7a4e29816c9eedd9fefdae7d80","wichtig":false,"f":"#b57bff"},{"name":"Roboter","symbol":"🤖","id":"442c1d7a4e29815b8c98fd244f5edaa7","wichtig":false,"f":"#b57bff"},{"name":"Webseite","symbol":"🌐","id":"442c1d7a4e2981a9ba1ae1b5e45abeef","wichtig":false,"f":"#b57bff"}]},{"name":"Hobbys","symbol":"🎨","id":"442c1d7a4e2981158451f770c686cf8b","f":"#ff5252","kinder":[{"name":"Sport","symbol":"🥋","id":"442c1d7a4e29818bb1d9ecf00bef0187","wichtig":false,"f":"#ff5252"},{"name":"Zeichnen","symbol":"✏️","id":"442c1d7a4e2981718db8c7ba377f486c","wichtig":false,"f":"#ff5252"},{"name":"3D-Druck","symbol":"🧊","id":"442c1d7a4e298135ac73c0d420674560","wichtig":false,"f":"#ff5252"}]},{"name":"Zuhause","symbol":"🏠","id":"442c1d7a4e2981df82cfe100066ff5a0","f":"#ff8c42","kinder":[{"name":"Regal","symbol":"📚","id":"442c1d7a4e2981ed9a41dcecb2a8118c","wichtig":false,"f":"#ff8c42"},{"name":"Garten","symbol":"🌱","id":"442c1d7a4e298119b91fd76c97d83f80","wichtig":false,"f":"#ff8c42"},{"name":"Werkzeug","symbol":"🔧","id":"442c1d7a4e2981478c73dadbb1b81c40","wichtig":false,"f":"#ff8c42"}]},{"name":"Geld","symbol":"💰","id":"442c1d7a4e298128acd0cedc384329e6","f":"#e0a526","kinder":[{"name":"Sparplan","symbol":"📈","id":"442c1d7a4e29811aa19be3fda7512a3a","wichtig":false,"f":"#e0a526"},{"name":"Versicherung","symbol":"🛡️","id":"442c1d7a4e2981089a96d26f0d801f9a","wichtig":false,"f":"#e0a526"}]},{"name":"Religion","symbol":"🕌","id":"442c1d7a4e2981d7b534c314d1fea387","f":"#2ecc71","kinder":[{"name":"Buch","symbol":"📖","id":"442c1d7a4e2981d4aacfe0f01ea2eb70","wichtig":false,"f":"#2ecc71"},{"name":"Playlist","symbol":"🎧","id":"442c1d7a4e29811ea7fce4374e25bb25","wichtig":false,"f":"#2ecc71"},{"name":"Lernen","symbol":"🎓","id":"442c1d7a4e29816ba534f16374efad97","wichtig":false,"f":"#2ecc71"}]},{"name":"Reisen","symbol":"✈️","id":"442c1d7a4e298144b213e6f6e1c6c0c5","f":"#1abcff","kinder":[{"name":"Sommerreise","symbol":"☀️","id":"442c1d7a4e2981039729cd5075cef6df","wichtig":true,"f":"#1abcff"},{"name":"Städtetrip","symbol":"🏙️","id":"442c1d7a4e29811f88a0e05287a6402b","wichtig":false,"f":"#1abcff"},{"name":"Packliste","symbol":"🎒","id":"442c1d7a4e29814e97e5c876a5e268db","wichtig":false,"f":"#1abcff"}]},{"name":"Projekte","symbol":"🚀","id":"442c1d7a4e2981f6ba57f2c7ecf62353","f":"#2ee6d6","kinder":[{"name":"Projekt Alpha 2","symbol":"🧪","id":"442c1d7a4e298196b51ed400227461e6","wichtig":false,"f":"#2ee6d6"},{"name":"Heimserver","symbol":"🖥️","id":"442c1d7a4e29814a9ae5f17e626f9b36","wichtig":false,"f":"#2ee6d6"},{"name":"Wetteranzeige","symbol":"🌦️","id":"442c1d7a4e2981c98961fa7bf816d3b2","wichtig":false,"f":"#2ee6d6"},{"name":"Uhr","symbol":"⏰","id":"442c1d7a4e298182bc57df1d4b3b938b","wichtig":false,"f":"#2ee6d6"},{"name":"Fernbedienung","symbol":"🎛️","id":"442c1d7a4e2981f6b29ed89d19b20baf","wichtig":false,"f":"#2ee6d6"},{"name":"Dashboard","symbol":"📊","id":"442c1d7a4e298109809dd5d9f74db267","wichtig":false,"f":"#2ee6d6"}]}];
+const NOTION='https://app.notion.com/p/';
+const $=i=>document.getElementById(i),S=$('s'),info=$('info'),zur=$('zurueck'),voll=$('voll'),neu=$('neu'),auf=$('auf');
 const el=(t,a,p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
 // Eigene Anordnung: Anteil der halben Bildschirmgröße ab der Mitte, je Ansicht. Gespeichert auf dem Gerät.
 let lage={};const merke=()=>{try{localStorage.setItem('bubble-lage',JSON.stringify(lage))}catch(_){}};
@@ -42,23 +37,23 @@ const schl=n=>(offen?offen.name:'')+'>'+(n.eltern?n.eltern.name:'')+'>'+n.name;
 const grau=f=>'#'+[1,3,5].map((i,j)=>Math.round(parseInt(f.slice(i,i+2),16)*.2+[66,66,76][j]*.8).toString(16).padStart(2,'0')).join('');
 const L=el('g',{},S),N=el('g',{},S),ruhig=matchMedia('(prefers-reduced-motion: reduce)');
 const basis=location.href.split('#')[0].split('?')[0];let W=0,H=0,u=1,offen=null,zug=null,takt=0,letzte=0,lauf=0,sichtbar=true;const nodes=[],links=[];
-function node(name,f,r,eltern){
- const n={name,r,f,eltern,x:0,y:0,s:1,o:0,vx:0,vy:0,vs:0,tx:0,ty:0,ts:1,to:0,ab:0,ph:Math.random()*6.3,sp:.6+Math.random()*.5};
+function node(name,f,r,eltern,sym,id){
+ const n={name,r,f,eltern,sym,id,x:0,y:0,s:1,o:0,vx:0,vy:0,vs:0,tx:0,ty:0,ts:1,to:0,ab:0,ph:Math.random()*6.3,sp:.6+Math.random()*.5};
  n.g=el('g',{class:'n',role:'button','aria-label':name},N);
  n.fl=el('circle',{fill:'transparent'},n.g);n.k=el('circle',{class:'k',fill:f},n.g);
- n.t=el('text',{},n.g);n.t.textContent=name;
+ n.e=el('text',{class:'e','aria-hidden':'true','dominant-baseline':'central'},n.g);n.e.textContent=sym||'';n.t=el('text',{},n.g);n.t.textContent=name;
  n.g.addEventListener('pointerdown',e=>{n.gezogen=false;if(n.grau)return;zug={n,id:e.pointerId,x:e.clientX,y:e.clientY,ox:n.x,oy:n.y,weit:false};try{n.g.setPointerCapture(e.pointerId)}catch(_){}});
  n.g.addEventListener('pointermove',e=>{if(!zug||zug.n!=n||zug.id!=e.pointerId)return;const dx=e.clientX-zug.x,dy=e.clientY-zug.y;if(Math.hypot(dx,dy)>8)zug.weit=true;if(zug.weit){zug.px=zug.ox+dx;zug.py=zug.oy+dy;los()}});
  const ende=()=>{if(zug&&zug.n==n){const g=zug;zug=null;n.gezogen=g.weit;if(g.weit){lage[schl(n)]=[(g.px-W/2)/(W/2),(g.py-H/2)/(H/2)];merke();plan()}}};n.g.addEventListener('pointerup',ende);n.g.addEventListener('pointercancel',ende);
  n.g.addEventListener('click',e=>{e.stopPropagation();if(n.gezogen){n.gezogen=false;return}klick(n)});
  n.g.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();klick(n)}});
  if(eltern)links.push({a:eltern,b:n,e:el('line',{},L)});nodes.push(n);return n}
-const start=node('Start','#e9e9f2',30,null);
-const hubs=THEMEN.map(([t,f,k])=>{const h=node(t,f,23,start);h.kinder=k.map(x=>{const w=x[0]=='!',c=node(w?x.slice(1):x,w?'#ffcc00':f,w?17:19,h);c.wichtig=w;return c});return h});
+const start=node('Start','#e9e9f2',30,null,'🧠');
+const hubs=THEMEN.map(d=>{const h=node(d.name,d.f,23,start,d.symbol,d.id);h.kinder=d.kinder.map(k=>{const c=node(k.name,k.wichtig?'#ffcc00':k.f,k.wichtig?17:19,h,k.symbol,k.id);c.wichtig=k.wichtig;return c});return h});
 function klick(n){
  n.vs+=ruhig.matches?0:5;
  if(n==start)geh(null);else if(n.kinder)geh(offen==n?null:n);else if(offen!=n.eltern)geh(n.eltern);
- else{info.textContent='Hier würde sich „'+n.name+'“ öffnen';los()}}
+ else{auf.href=NOTION+n.id;auf.textContent=(n.sym?n.sym+' ':'')+n.name+' in Notion öffnen';auf.hidden=false;los()}}
 function geh(h){const alt=offen;offen=h;zug=null;const t=performance.now();
  if(h)h.kinder.forEach((c,i)=>{if(c.o<.1){c.x=h.x;c.y=h.y;c.s=.2;c.vx=c.vy=0}c.ab=t+90+i*55});
  if(alt)alt.kinder.forEach(c=>c.ab=0);
@@ -73,8 +68,8 @@ const ziel=(n,x,y,s,o)=>{if(o){const b=Math.max(n.R*s,n.name.length*n.fs*s*.29)+
 function plan(){
  W=innerWidth||360;H=innerHeight||540;u=Math.max(.72,Math.min(1.5,Math.min(W/350,H/520)));
  const cx=W/2,cy=H/2-8*u,fs=Math.max(13,15*u);
- for(const n of nodes){const r=n.r*u;n.R=r;n.fs=n.wichtig?Math.max(12,fs-1.5):fs;n.k.setAttribute('r',r);n.fl.setAttribute('r',Math.max(24,r+4));n.t.setAttribute('y',r+fs+1);n.t.setAttribute('font-size',n.fs)}
- zur.hidden=!offen;info.textContent=offen?'':'Tippen zum Öffnen, ziehen zum Anordnen';
+ for(const n of nodes){const r=n.r*u;n.R=r;n.fs=n.wichtig?Math.max(12,fs-1.5):fs;n.k.setAttribute('r',r);n.e.setAttribute('font-size',r*1.02);n.e.setAttribute('y',r*.06);n.fl.setAttribute('r',Math.max(24,r+4));n.t.setAttribute('y',r+fs+1);n.t.setAttribute('font-size',n.fs)}
+ zur.hidden=!offen;$('stift').hidden=!!offen;auf.hidden=true;info.textContent=offen?'':'Tippen zum Öffnen, ziehen zum Anordnen';
  const rx=Math.min(W/2-38*u,W*.42,520),ry=Math.min(H/2-50*u,360),m=hubs.length;
  const ring=(i,f=1,d=0)=>{const a=-Math.PI/2+i*2*Math.PI/m+d;return[cx+rx*f*Math.cos(a),cy+ry*f*Math.sin(a)]};
  const eigen=(k,x,y)=>lage[k]?[W/2+lage[k][0]*W/2,H/2+lage[k][1]*H/2]:[x,y];
