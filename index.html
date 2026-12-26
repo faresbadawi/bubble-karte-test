@@ -11,12 +11,13 @@ line{stroke:#fff;stroke-linecap:round}
 .n:focus-visible .k{stroke:#fff;stroke-width:3px}
 .b{position:fixed;top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;box-sizing:border-box;display:grid;place-items:center;border:1px solid #ffffff2e;border-radius:50%;background:#25252ecc;color:#eee;cursor:pointer;padding:0}
 .b svg{position:static;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.b[hidden]{display:none}#zurueck{left:8px}#voll{right:8px}
+.b[hidden]{display:none}#zurueck{left:8px}#voll{right:8px}#neu{right:60px}.k{transition:fill .45s}text{transition:fill .45s}.grau text{fill:#83838f;font-weight:400}
 #info{position:fixed;left:8px;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:#a5a5b0;pointer-events:none}
 </style></head><body>
 <svg id="s" role="group" aria-label="Karte mit Bubbles"></svg>
 <button class="b" id="zurueck" aria-label="Zurück" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
 <a class="b" id="voll" target="_blank" rel="noopener" aria-label="Vollbild"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></a>
+<button class="b" id="neu" aria-label="Anordnung zurücksetzen" hidden><svg viewBox="0 0 24 24"><path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 4"/></svg></button>
 <div id="info" aria-live="polite"></div>
 <script>
 // Erfundene Beispiele, keine echten Notizen. "!" am Anfang = wichtig (gold, immer sichtbar)
@@ -30,18 +31,25 @@ const THEMEN=[
 ['Religion','#2ecc71',['Buch','Playlist','Lernen']],
 ['Reisen','#1abcff',['!Sommerreise','Städtetrip','Packliste']],
 ['Projekte','#2ee6d6',['Projekt Alpha 2','Heimserver','Wetteranzeige','Uhr','Fernbedienung','Dashboard']]];
-const $=i=>document.getElementById(i),S=$('s'),info=$('info'),zur=$('zurueck'),voll=$('voll');
+const $=i=>document.getElementById(i),S=$('s'),info=$('info'),zur=$('zurueck'),voll=$('voll'),neu=$('neu');
 const el=(t,a,p)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
+// Eigene Anordnung: Anteil der halben Bildschirmgröße ab der Mitte, je Ansicht. Gespeichert auf dem Gerät.
+let lage={};const merke=()=>{try{localStorage.setItem('bubble-lage',JSON.stringify(lage))}catch(_){}};
+try{lage=JSON.parse(localStorage.getItem('bubble-lage'))||{}}catch(_){}
+try{if(location.hash.startsWith('#p=')){lage=JSON.parse(decodeURIComponent(location.hash.slice(3)));merke()}}catch(_){}
+const schl=n=>(offen?offen.name:'')+'>'+(n.eltern?n.eltern.name:'')+'>'+n.name;
+// Farbe Richtung Grau mischen
+const grau=f=>'#'+[1,3,5].map((i,j)=>Math.round(parseInt(f.slice(i,i+2),16)*.2+[66,66,76][j]*.8).toString(16).padStart(2,'0')).join('');
 const L=el('g',{},S),N=el('g',{},S),ruhig=matchMedia('(prefers-reduced-motion: reduce)');
-let W=0,H=0,u=1,offen=null,zug=null,takt=0,letzte=0,lauf=0,sichtbar=true;const nodes=[],links=[];
+const basis=location.href.split('#')[0].split('?')[0];let W=0,H=0,u=1,offen=null,zug=null,takt=0,letzte=0,lauf=0,sichtbar=true;const nodes=[],links=[];
 function node(name,f,r,eltern){
- const n={name,r,eltern,x:0,y:0,s:1,o:0,vx:0,vy:0,vs:0,tx:0,ty:0,ts:1,to:0,ab:0,ph:Math.random()*6.3,sp:.6+Math.random()*.5};
+ const n={name,r,f,eltern,x:0,y:0,s:1,o:0,vx:0,vy:0,vs:0,tx:0,ty:0,ts:1,to:0,ab:0,ph:Math.random()*6.3,sp:.6+Math.random()*.5};
  n.g=el('g',{class:'n',role:'button','aria-label':name},N);
  n.fl=el('circle',{fill:'transparent'},n.g);n.k=el('circle',{class:'k',fill:f},n.g);
  n.t=el('text',{},n.g);n.t.textContent=name;
- n.g.addEventListener('pointerdown',e=>{zug={n,id:e.pointerId,x:e.clientX,y:e.clientY,ox:n.x,oy:n.y,weit:false};try{n.g.setPointerCapture(e.pointerId)}catch(_){}});
+ n.g.addEventListener('pointerdown',e=>{n.gezogen=false;if(n.grau)return;zug={n,id:e.pointerId,x:e.clientX,y:e.clientY,ox:n.x,oy:n.y,weit:false};try{n.g.setPointerCapture(e.pointerId)}catch(_){}});
  n.g.addEventListener('pointermove',e=>{if(!zug||zug.n!=n||zug.id!=e.pointerId)return;const dx=e.clientX-zug.x,dy=e.clientY-zug.y;if(Math.hypot(dx,dy)>8)zug.weit=true;if(zug.weit){zug.px=zug.ox+dx;zug.py=zug.oy+dy;los()}});
- const ende=()=>{if(zug&&zug.n==n){n.gezogen=zug.weit;zug=null}};n.g.addEventListener('pointerup',ende);n.g.addEventListener('pointercancel',ende);
+ const ende=()=>{if(zug&&zug.n==n){const g=zug;zug=null;n.gezogen=g.weit;if(g.weit){lage[schl(n)]=[(g.px-W/2)/(W/2),(g.py-H/2)/(H/2)];merke();plan()}}};n.g.addEventListener('pointerup',ende);n.g.addEventListener('pointercancel',ende);
  n.g.addEventListener('click',e=>{e.stopPropagation();if(n.gezogen){n.gezogen=false;return}klick(n)});
  n.g.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();klick(n)}});
  if(eltern)links.push({a:eltern,b:n,e:el('line',{},L)});nodes.push(n);return n}
@@ -51,27 +59,43 @@ function klick(n){
  n.vs+=ruhig.matches?0:5;
  if(n==start)geh(null);else if(n.kinder)geh(offen==n?null:n);else if(offen!=n.eltern)geh(n.eltern);
  else{info.textContent='Hier würde sich „'+n.name+'“ öffnen';los()}}
-function geh(h){const alt=offen;offen=h;const t=performance.now();
+function geh(h){const alt=offen;offen=h;zug=null;const t=performance.now();
  if(h)h.kinder.forEach((c,i)=>{if(c.o<.1){c.x=h.x;c.y=h.y;c.s=.2;c.vx=c.vy=0}c.ab=t+90+i*55});
- else if(alt)alt.kinder.forEach(c=>c.ab=0);
+ if(alt)alt.kinder.forEach(c=>c.ab=0);
+ if(h)[...h.kinder,h].forEach(c=>N.append(c.g)); // aktive Bubbles nach vorn
  plan()}
 // Beim Ziehen einer Bubble nicht die Seite scrollen
 S.addEventListener('touchmove',e=>{if(zug)e.preventDefault()},{passive:false});
 S.addEventListener('click',()=>offen&&geh(null));zur.onclick=()=>geh(null);
+neu.onclick=()=>{if(!neu.sicher){neu.sicher=true;info.textContent='Nochmal tippen: Anordnung zurücksetzen';return}const v=(offen?offen.name:'')+'>';for(const k in lage)if(k.startsWith(v))delete lage[k];merke();plan()};
 // Ziel setzen; sichtbare Bubbles samt Beschriftung im Bild halten
 const ziel=(n,x,y,s,o)=>{if(o){const b=Math.max(n.R*s,n.name.length*n.fs*s*.29)+9,h=n.R*s+8;x=Math.max(b,Math.min(W-b,x));y=Math.max(h,Math.min(H-h-n.fs*s-24,y))}n.tx=x;n.ty=y;n.ts=s;n.to=o};
 function plan(){
  W=innerWidth||360;H=innerHeight||540;u=Math.max(.72,Math.min(1.5,Math.min(W/350,H/520)));
  const cx=W/2,cy=H/2-8*u,fs=Math.max(13,15*u);
  for(const n of nodes){const r=n.r*u;n.R=r;n.fs=n.wichtig?Math.max(12,fs-1.5):fs;n.k.setAttribute('r',r);n.fl.setAttribute('r',Math.max(24,r+4));n.t.setAttribute('y',r+fs+1);n.t.setAttribute('font-size',n.fs)}
- zur.hidden=!offen;info.textContent=offen?'':'Tippe auf eine Bubble oder zieh sie';
- const rx=Math.min(W/2-38*u,W*.42,520),ry=Math.min(H/2-50*u,360);
- const ring=(i,m,f=1,d=0)=>{const a=-Math.PI/2+i*2*Math.PI/m+d;return[cx+rx*f*Math.cos(a),cy+ry*f*Math.sin(a)]};
- if(!offen){ziel(start,cx,cy,1,1);
-  hubs.forEach((b,i)=>{const[x,y]=ring(i,hubs.length);ziel(b,x,y,1,1);b.kinder.forEach(c=>{if(c.wichtig&&H>=400){const[p,q]=ring(i,hubs.length,.48,.34);ziel(c,p,q,1,1)}else ziel(c,x,y,.2,0)})});
- }else{hubs.forEach((b,i)=>{if(b==offen)return;const[x,y]=ring(i,hubs.length,1.7);ziel(b,x,y,.6,0);b.kinder.forEach(c=>ziel(c,x,y,.2,0))});
-  ziel(offen,cx,cy,1.6,1);const k=[start,...offen.kinder],m=k.length;
-  k.forEach((c,i)=>{const a=-Math.PI/2+i*2*Math.PI/m,x=cx+Math.min(W/2-54*u,330)*Math.cos(a),y=cy+Math.min(H/2-48*u,280)*Math.sin(a);ziel(c,x,y,c==start?.7:1.12,1)})}
+ zur.hidden=!offen;info.textContent=offen?'':'Tippen zum Öffnen, ziehen zum Anordnen';
+ const rx=Math.min(W/2-38*u,W*.42,520),ry=Math.min(H/2-50*u,360),m=hubs.length;
+ const ring=(i,f=1,d=0)=>{const a=-Math.PI/2+i*2*Math.PI/m+d;return[cx+rx*f*Math.cos(a),cy+ry*f*Math.sin(a)]};
+ const eigen=(k,x,y)=>lage[k]?[W/2+lage[k][0]*W/2,H/2+lage[k][1]*H/2]:[x,y];
+ // 1. Übersicht berechnen, mit eigener Anordnung
+ const da=[];[start.ux,start.uy]=eigen('>>Start',cx,cy);da.push(start);
+ hubs.forEach((b,i)=>{const[x,y]=ring(i);[b.ux,b.uy]=eigen('>Start>'+b.name,x,y);da.push(b);
+  b.kinder.forEach(c=>{c.ux=b.ux;c.uy=b.uy;c.da=c.wichtig&&H>=400;if(c.da){const[p,q]=ring(i,.48,.34);[c.ux,c.uy]=eigen('>'+b.name+'>'+c.name,p+b.ux-x,q+b.uy-y);da.push(c)}})});
+ nodes.forEach(n=>n.grau=false);
+ if(!offen){da.forEach(n=>ziel(n,n.ux,n.uy,1,1));hubs.forEach(b=>b.kinder.forEach(c=>{if(!c.da)ziel(c,b.tx,b.ty,.2,0)}))}
+ else{ // 2. Auf das Thema zoomen: es kommt in die Mitte, alles andere rückt mit und wird grau
+  const k=offen.kinder,l=k.length,qx=Math.min(W/2-54*u,330),qy=Math.min(H/2-62*u,280),Z=1.55,hx=offen.ux,hy=offen.uy;
+  ziel(offen,...eigen(schl(offen),cx,cy),1.6,1);
+  k.forEach((c,i)=>{const a=-Math.PI/2+(l%2?0:Math.PI/l)+i*2*Math.PI/l;ziel(c,...eigen(schl(c),cx+qx*Math.cos(a),cy+qy*Math.sin(a)),1.12,1)});
+  const vorn=[offen,...k],hinten=da.filter(n=>!vorn.includes(n));
+  hinten.forEach(n=>{n.grau=true;n.tx=cx+(n.ux-hx)*Z;n.ty=cy+(n.uy-hy)*Z;n.ts=.95;n.to=1});
+  // Graue weichen den aktiven und einander aus
+  for(let q=0;q<60;q++)hinten.forEach(n=>[...vorn,...hinten].forEach(v=>{if(v==n)return;const ax=(v==offen?100:v.grau?84:106)*u,ay=(v==offen?88:64)*u;let dx=(n.tx-v.tx)/ax,dy=(n.ty-v.ty)/ay,d=Math.hypot(dx,dy);if(d>=1)return;if(d<.01){dx=.6;dy=.8;d=1}const s=(1-Math.min(d,.99))*(v.grau?.25:.6);n.tx+=dx/d*s*ax;n.ty+=dy/d*s*ay}));
+  hubs.forEach(b=>{if(b!=offen)b.kinder.forEach(c=>{if(!c.da)ziel(c,b.tx,b.ty,.2,0)})})}
+ for(const n of nodes){n.g.classList.toggle('grau',n.grau);n.k.style.fill=n.grau?grau(n.f):n.f}
+ const vor=(offen?offen.name:'')+'>';neu.hidden=!Object.keys(lage).some(k=>k.startsWith(vor));neu.sicher=false;
+ voll.href=basis+'?voll'+(Object.keys(lage).length?'#p='+encodeURIComponent(JSON.stringify(lage)):'');
  for(const n of nodes){const an=n.to>0;n.g.style.pointerEvents=an?'':'none';n.g.setAttribute('tabindex',an?0:-1);n.g.setAttribute('aria-hidden',!an)}
  // Läuft kein Animations-Takt, sofort an den richtigen Platz springen
  if(ruhig.matches||performance.now()-letzte>400||!takt)springe();los()}
@@ -81,12 +105,12 @@ function male(t){const wackeln=ruhig.matches?0:1;
   const p=n.wichtig?1+.06*wackeln*Math.sin(t*2.4+n.ph):1;
   n.g.setAttribute('transform',`translate(${n.X.toFixed(2)} ${n.Y.toFixed(2)}) scale(${Math.max(.01,n.s*p).toFixed(3)})`);n.g.setAttribute('opacity',n.o.toFixed(3));n.g.style.display=n.o<.01?'none':''}
  for(const{a,b,e}of links){const o=Math.min(a.o,b.o);if(o<.01){e.style.display='none';continue}e.style.display='';e.setAttribute('x1',a.X);e.setAttribute('y1',a.Y);e.setAttribute('x2',b.X);e.setAttribute('y2',b.Y);
-  const heiss=zug&&(zug.n==a||zug.n==b);e.setAttribute('stroke-width',(heiss?2.4:1.4)*u);e.setAttribute('opacity',(o*(heiss?.8:offen?.4:.13)).toFixed(3))}}
+  const heiss=zug&&(zug.n==a||zug.n==b);e.setAttribute('stroke-width',(heiss?2.4:1.4)*u);e.setAttribute('opacity',(o*(heiss?.8:!offen?.13:a.grau||b.grau?.1:.45)).toFixed(3))}}
 function bild(ms){lauf=0;const dt=Math.min(.034,(ms-letzte)/1000||.016);letzte=ms;takt++;
  let dx=0,dy=0;if(zug&&zug.weit){dx=zug.px-zug.n.tx;dy=zug.py-zug.n.ty}
  for(const n of nodes){
   if(zug&&zug.weit&&zug.n==n){n.x=zug.px;n.y=zug.py;n.vx=n.vy=0}
-  else if(ms>=n.ab){let tx=n.tx,ty=n.ty;if(dx||dy){const nah=zug.n.eltern==n||n.eltern==zug.n?.35:.1;tx+=dx*nah;ty+=dy*nah}
+  else if(ms>=n.ab){let tx=n.tx,ty=n.ty;if(dx||dy){const nah=n.grau?0:n.eltern==zug.n&&!offen&&!lage[schl(n)]?1:zug.n.eltern==n||n.eltern==zug.n?.3:.06;tx+=dx*nah;ty+=dy*nah}
    n.vx+=((tx-n.x)*95-n.vx*12)*dt;n.vy+=((ty-n.y)*95-n.vy*12)*dt;n.x+=n.vx*dt;n.y+=n.vy*dt}
   if(ms>=n.ab){n.vs+=((n.ts-n.s)*170-n.vs*13)*dt;n.s+=n.vs*dt;n.o+=(n.to-n.o)*Math.min(1,dt*9);if(Math.abs(n.to-n.o)<.004)n.o=n.to}}
  male(ms/1000);los()}
@@ -94,7 +118,7 @@ function los(){if(!lauf&&sichtbar&&!document.hidden&&!ruhig.matches)lauf=request
 document.addEventListener('visibilitychange',los);
 if(window.IntersectionObserver)new IntersectionObserver(e=>{sichtbar=e[0].isIntersecting;los()}).observe(S);
 // Vollbild: direkt, wenn das Gerät es erlaubt, sonst als eigene Seite öffnen
-voll.href=location.href.split('#')[0].split('?')[0]+'?voll';if(location.search=='?voll')voll.hidden=true;
+if(location.search=='?voll'){voll.hidden=true;neu.style.right='8px'}
 voll.addEventListener('click',e=>{const d=document.documentElement;if(document.fullscreenElement){e.preventDefault();document.exitFullscreen();return}if(document.fullscreenEnabled&&d.requestFullscreen){e.preventDefault();d.requestFullscreen().catch(()=>{window.open(voll.href,'_blank','noopener')})}});
 addEventListener('resize',plan);plan();if(!ruhig.matches)for(const n of nodes){n.x=W/2;n.y=H/2;n.s=.3}
 setTimeout(()=>{if(!takt)springe()},350);
